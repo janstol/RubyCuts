@@ -29,6 +29,8 @@ RubyCuts is an open-source, universal Apple app (iOS, iPadOS, macOS) that lets y
 
 It's inspired by [Rubyist](https://rubyist.app), but aims to be actively maintained and to embed the full CRuby (MRI) environment instead of the limited `mruby` VM, giving you real standard library access (`csv`, `json`, `net/http`, ...) and the ability to pull in pure Ruby gems at runtime.
 
+See the [changelog](CHANGELOG.md) for release history and upcoming changes.
+
 ## Features
 
 - **Real Ruby.** CRuby 3.4.9 (MRI) embedded in the app, with its standard library: `json`, `csv`, `yaml`, `net/http` over HTTPS, `openssl` and more.
