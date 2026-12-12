@@ -271,3 +271,33 @@ extension EmbeddedRubyTests {
         }
     }
 }
+
+struct WidgetRefreshTests {
+    @Test func savedPreviewRefreshesImmediately() {
+        var refresh = WidgetRefresh()
+        let onRun = refresh.didPresent("saved", savedSource: "saved")
+        let onSave = refresh.didSave("saved")
+        #expect(onRun)
+        #expect(!onSave)
+    }
+
+    @Test func unsavedPreviewRefreshesOnceWhenSaved() {
+        var refresh = WidgetRefresh()
+        let onRun = refresh.didPresent("draft", savedSource: "original")
+        let onSave = refresh.didSave("draft")
+        let onRepeat = refresh.didSave("draft")
+        #expect(!onRun)
+        #expect(onSave)
+        #expect(!onRepeat)
+    }
+
+    @Test func savingDifferentEditsDiscardsThePendingPreview() {
+        var refresh = WidgetRefresh()
+        let onRun = refresh.didPresent("draft", savedSource: "original")
+        let onSave = refresh.didSave("other")
+        let onRevert = refresh.didSave("draft")
+        #expect(!onRun)
+        #expect(!onSave)
+        #expect(!onRevert)
+    }
+}

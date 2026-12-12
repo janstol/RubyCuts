@@ -170,7 +170,7 @@ nonisolated enum DocCatalog {
         overview: """
             A script can draw a widget. Build the layout with WidgetUI and end with present, then run the script in the app: the console shows a preview, small, medium or large.
 
-            To put it on the Home Screen or the Mac desktop, add the RubyCuts widget, edit it and choose the script. The widget runs the script itself, about every 15 minutes or as often as the system allows, so it can fetch fresh data each time. Running a widget script in the app refreshes the widget straight away, and tapping the widget opens its script.
+            To put it on the Home Screen or the Mac desktop, add the RubyCuts widget, edit it and choose the script. The widget runs the script itself, about every 15 minutes or as often as the system allows, so it can fetch fresh data each time. Tap a widget to open its script. Running a saved script requests a widget refresh. If you preview unsaved edits, RubyCuts requests the refresh when you save that version.
 
             A script can ask for another refresh interval with present(refresh_after: seconds), and adapt to the widget's size with WidgetUI.family. Pick Small, Medium or Large above the console preview to see each size; a script that reads WidgetUI.family runs again for the new size.
             """,

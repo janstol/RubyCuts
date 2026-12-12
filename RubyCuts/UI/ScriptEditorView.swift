@@ -114,6 +114,7 @@ struct ScriptEditorView: View {
     /// the first Run (so the panel stays hidden before then), and set back to
     /// `nil` by the console's Clear button.
     @State private var runResult: RunResult?
+    @State private var widgetRefresh = WidgetRefresh()
 
     /// The widget size the console previews and the next run draws for (`WidgetUI.family`).
     @State private var widgetFamily: WidgetUIFamily = .medium
@@ -513,10 +514,14 @@ struct ScriptEditorView: View {
             switch try store.write(script, source: text, replacing: savedSource) {
             case .saved:
                 savedSource = text
+                if widgetRefresh.didSave(text) {
+                    WidgetCenter.shared.reloadAllTimelines()
+                }
                 errorMessage = nil
                 onSaved()
                 return true
             case .conflict(let current, let copy):
+                widgetRefresh = WidgetRefresh()
                 displaySavedSource(current)
                 onSaved()
                 message =
@@ -605,21 +610,39 @@ struct ScriptEditorView: View {
     /// script blocked inside a single C call (`sleep`, a network read) keeps
     /// running until that call returns.
     private func run() {
+        let runSource = sourceText
         isRunning = true
         runTask = Task {
             var result = await RubyRuntime.shared.runCancellable(
-                sourceText, widgetFamily: widgetFamily)
+                runSource, widgetFamily: widgetFamily)
             #if DEBUG
                 ScreenshotFixture.pinClock(of: &result)
             #endif
             runResult = result
             isRunning = false
             runTask = nil
-            // A widget script: have any widget showing it run it again now rather than at its next scheduled refresh. Reloads requested while the app is in the foreground don't count against the widget's refresh budget.
-            if result.presentedLayoutJSON != nil {
+            if result.presentedLayoutJSON != nil, !result.wasCancelled,
+                widgetRefresh.didPresent(runSource, savedSource: savedSource)
+            {
                 WidgetCenter.shared.reloadAllTimelines()
             }
         }
+    }
+}
+
+/// WidgetKit runs the saved file. Only request a refresh when that file matches the preview, whether the run or the save finished first.
+nonisolated struct WidgetRefresh {
+    private var pendingSource: String?
+
+    mutating func didPresent(_ source: String, savedSource: String) -> Bool {
+        let saved = source.utf8.elementsEqual(savedSource.utf8)
+        pendingSource = saved ? nil : source
+        return saved
+    }
+
+    mutating func didSave(_ source: String) -> Bool {
+        defer { pendingSource = nil }
+        return pendingSource?.utf8.elementsEqual(source.utf8) == true
     }
 }
 
