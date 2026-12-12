@@ -115,8 +115,10 @@ nonisolated private func combinedMessage(_ result: RunResult) -> String {
 /// `errorMessage` populated, so it surfaces as a normal ``RubyRunError``
 /// through the existing ``output(from:)`` contract: no change to that
 /// function, and `IntentOutputTests` is unaffected.
-func runToOutput(_ source: String, input: RunInput = .empty) async throws -> String {
-    let result = await RubyRuntime.shared.runCancellable(source, input: input)
+func runToOutput(
+    _ source: String, input: RunInput = .empty, inline: Bool = false
+) async throws -> String {
+    let result = await RubyRuntime.shared.runCancellable(source, input: input, inline: inline)
     return try output(from: result).get()
 }
 
@@ -186,13 +188,20 @@ struct RunInlineRubyIntent: AppIntent {
     static let title: LocalizedStringResource = "Run Inline Ruby"
 
     static var description: IntentDescription? {
-        IntentDescription("Runs Ruby code and returns its output to the next action.")
+        IntentDescription(
+            "Asks before each run. Running inline code disables script access to secrets in the app until you quit and reopen RubyCuts."
+        )
     }
 
     @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<String> {
+        // The system can speak this prompt. Keep source and input values out of it.
+        try await requestConfirmation(
+            dialog:
+                "Run inline Ruby? This code can change saved scripts and send data over the network. Only continue if you trust this Shortcut. Script access to secrets in the app will stop until you quit and reopen RubyCuts."
+        )
         let input = RunInput(argv: argv, stdin: stdin, env: parseEnv(env))
-        return .result(value: try await runToOutput(code, input: input))
+        return .result(value: try await runToOutput(code, input: input, inline: true))
     }
 }
 

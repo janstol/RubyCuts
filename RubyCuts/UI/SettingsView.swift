@@ -35,10 +35,7 @@ private struct ScriptStorageSection: View {
 }
 
 #if os(macOS)
-    /// The macOS ⌘, Settings window's content: a "Scripts" tab (sample
-    /// restore) and a "Gems" tab. Was a single ungrouped pane until this
-    /// gained a second concern. The comment that used to sit here already
-    /// flagged a `TabView` as the expected next step once that happened.
+    /// The macOS Settings window hosts Scripts, Secrets and, when enabled, Gems.
     ///
     /// Each tab gets its own frame, because a `Settings` scene has no
     /// sensible intrinsic size to fall back to, and so the window takes
@@ -56,6 +53,10 @@ private struct ScriptStorageSection: View {
                 Tab("Scripts", systemImage: "doc.text") {
                     ScriptSettingsPane(library: scriptLibrary)
                         .frame(minWidth: 500, idealWidth: 500, minHeight: 300, idealHeight: 300)
+                }
+                Tab("Secrets", systemImage: "key") {
+                    SecretsView()
+                        .frame(minWidth: 500, idealWidth: 500, minHeight: 420, idealHeight: 420)
                 }
                 #if RUBYCUTS_GEMS
                     Tab("Gems", systemImage: "shippingbox") {
@@ -162,6 +163,11 @@ private struct ScriptStorageSection: View {
             NavigationStack {
                 Form {
                     ScriptStorageSection(location: scriptLibrary.storageLocation)
+                    NavigationLink {
+                        SecretsView()
+                    } label: {
+                        Label("Secrets", systemImage: "key")
+                    }
                     Section {
                         Button {
                             scriptLibrary.restoreSamples()

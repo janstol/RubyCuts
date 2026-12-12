@@ -57,6 +57,7 @@ final class NativeBridge {
         defaultsRegistered = true
         ClipboardCapability.register(in: self)
         NotificationCapability.register(in: self)
+        SecretsCapability.register(in: self)
     }
 
     /// The concatenated Ruby prelude that defines the built-in capabilities'
@@ -68,6 +69,7 @@ final class NativeBridge {
         invokePrelude,
         ClipboardCapability.preludeSource,
         NotificationCapability.preludeSource,
+        SecretsCapability.preludeSource,
     ].joined(separator: "\n")
 
     /// The `RubyCuts::Native.invoke` wrapper every capability's Ruby surface
@@ -193,6 +195,12 @@ nonisolated func rubycutsNativeTrampoline(
     }
     let name = String(cString: namePointer)
     let argsJSON = String(cString: argsJSONPointer)
+
+    // Capture the active VM task's permission before crossing to the main queue.
+    if name.hasPrefix("secrets."), let denial = SecretsCapability.denial {
+        errorOut?.pointee = strdup(denial)
+        return nil
+    }
 
     // Only Sendable values (String) cross into the @MainActor closure.
     // `errorOut` stays out here, since UnsafeMutablePointer isn't Sendable and

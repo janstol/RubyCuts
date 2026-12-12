@@ -16,7 +16,7 @@ nonisolated enum DocCatalog {
     }
 
     /// Topics listed under "API".
-    static var api: [DocTopic] { [clipboard, notification, widgetUI] }
+    static var api: [DocTopic] { [clipboard, notification, secrets, widgetUI] }
 
     /// Every example in the catalog, across all topics.
     static var allExamples: [DocExample] { topics.flatMap(\.examples) }
@@ -44,7 +44,9 @@ nonisolated enum DocCatalog {
         members: [
             DocMember(
                 signature: "Run Inline Ruby",
-                explanation: "Runs a code string typed straight into the Shortcut action."),
+                explanation:
+                    "Asks for confirmation each time before running code from the Shortcut. Use Run Ruby Script with a trusted saved script for unattended automation."
+            ),
             DocMember(
                 signature: "Run Ruby Script",
                 explanation: "Runs a script picked from your saved library."),
@@ -307,6 +309,43 @@ nonisolated enum DocCatalog {
         notes: [
             "On iOS, reading the clipboard shows the system paste banner. That's Apple's privacy gate, not something RubyCuts can suppress.",
             "Not available in widget scripts: a widget refreshes in the background, so it would read and overwrite the clipboard without you knowing. It raises an error there.",
+        ]
+    )
+
+    static let secrets = DocTopic(
+        id: "device-secrets",
+        kind: .api,
+        title: "Device::Secrets",
+        summary: "Read and save named secrets in the Keychain.",
+        overview:
+            "Add, replace or delete secrets in Settings → Secrets. With iCloud Keychain enabled, changes sync across your devices. A newly saved value may take time to appear elsewhere.",
+        members: [
+            DocMember(
+                signature: #"Device::Secrets["GITHUB_TOKEN"]"#,
+                explanation: "Returns a string or nil if the name is missing."),
+            DocMember(
+                signature: #"Device::Secrets["GITHUB_TOKEN"] = token"#,
+                explanation:
+                    "Creates or replaces the secret. Use a nonempty string for the value and a nonempty name without surrounding whitespace."
+            ),
+        ],
+        examples: [
+            DocExample(
+                title: "Check for a token without printing it",
+                code: #"""
+                    token = Device::Secrets["GITHUB_TOKEN"]
+                    puts token ? "Token available" : "Add GITHUB_TOKEN in Settings"
+                    """#,
+                verification: .compilesOnly)
+        ],
+        notes: [
+            "Saved scripts can read and replace secrets, including through Run Ruby Script in Shortcuts. Widgets can only read secrets.",
+            "Run Inline Ruby disables Device::Secrets in the app until you fully quit and reopen RubyCuts, even if the inline script fails. Widgets run separately.",
+            "Only run trusted Shortcuts, scripts and gems. Inline code can change saved files, and those changes survive a restart.",
+            "Use Device::Secrets on the main Ruby thread. Background Ruby threads cannot access it.",
+            "Delete secrets in Settings. Assigning nil or passing a non-string name or value raises TypeError.",
+            "Keychain errors raise RubyCuts::NativeError. After restarting your device, unlock it once before running scripts that need secrets.",
+            "Keep values out of script source, Shortcut fields and output. Ruby assignment expressions return the assigned value.",
         ]
     )
 
