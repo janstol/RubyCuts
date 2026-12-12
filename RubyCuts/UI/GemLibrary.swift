@@ -222,16 +222,16 @@ final class GemLibrary {
     /// error this method just set, the same clobbering ``delete(_:)``
     /// avoids by returning early. Failure still re-reads ``gems`` directly
     /// (without going through `refresh()`): a download or extraction failure
-    /// leaves the store untouched (``GemInstaller/install(plan:onPhase:)``
+    /// leaves the store untouched (``GemInstaller/install(plan:requested:onPhase:)``
     /// stages everything first), but a local move failing during the final
     /// commit can still leave part of the plan on disk.
     func confirmInstall() async {
-        guard case .readyToInstall(let plan, _) = installState else { return }
+        guard case .readyToInstall(let plan, let requested) = installState else { return }
         errorMessage = nil
         defer { installState = .idle }
 
         do {
-            _ = try await installer.install(plan: plan) { phase in
+            _ = try await installer.install(plan: plan, requested: requested) { phase in
                 installState = .installing(phase: phase)
             }
             refresh()

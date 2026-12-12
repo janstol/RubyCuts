@@ -186,16 +186,12 @@ struct GemInstaller {
     /// ``GemStore``. A failed download, a checksum mismatch, or a rejected
     /// archive partway through leaves the store exactly as it was, so a
     /// retry resolves the same plan again instead of finding the requested
-    /// gem already installed without its dependencies. Gems are committed
-    /// in reverse plan order, which puts the requested gem (always first in
-    /// the plan) last: if a local move fails during commit, the requested
-    /// gem is the one left out, and ``GemResolver`` picks the remainder back
-    /// up on the next attempt.
+    /// gem already installed without its dependencies. Reverse order commits the requested gem last when present. Repair plans can contain only missing dependencies.
     ///
     /// `onPhase` is called synchronously on the main actor: `GemInstaller`
     /// is `@MainActor`, so no `@Sendable` or actor hop is needed here.
     func install(
-        plan: [ResolvedGem], onPhase: (GemInstallPhase) -> Void
+        plan: [ResolvedGem], requested: String, onPhase: (GemInstallPhase) -> Void
     ) async throws -> [InstalledGem] {
         // Validate before downloading anything: the store refuses a second
         // version of an installed gem, and finding that out at commit time
@@ -213,10 +209,8 @@ struct GemInstaller {
         for (index, target) in plan.enumerated() {
             let extractedURL = try await stage(
                 target, in: stagingRoot, index: index, total: plan.count, onPhase: onPhase)
-            // The requested gem is always first in the plan; everything after
-            // it came in as a dependency.
             try GemStore.writeMetadata(
-                GemMetadata(requested: index == 0, dependencies: target.dependencies),
+                GemMetadata(requested: target.name == requested, dependencies: target.dependencies),
                 into: extractedURL)
             staged.append((target, extractedURL))
         }

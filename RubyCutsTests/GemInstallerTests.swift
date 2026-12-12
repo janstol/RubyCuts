@@ -103,7 +103,7 @@ extension EmbeddedRubyTests {
                 #expect(plan.map(\.name) == ["rc_parent", "rc_child"])
 
                 await #expect(throws: URLError.self) {
-                    try await installer.install(plan: plan) { _ in }
+                    try await installer.install(plan: plan, requested: "rc_parent") { _ in }
                 }
                 // The parent downloaded fine before the child failed, but nothing
                 // was committed, so it isn't sitting there without its dependency.
@@ -112,7 +112,9 @@ extension EmbeddedRubyTests {
                 await downloader.stopFailing()
                 let retryPlan = try await installer.plan(name: "rc_parent", requirement: nil)
                 #expect(retryPlan.map(\.name) == ["rc_parent", "rc_child"])
-                let installed = try await installer.install(plan: retryPlan) { _ in }
+                let installed = try await installer.install(
+                    plan: retryPlan, requested: "rc_parent"
+                ) { _ in }
                 #expect(installed.map(\.name) == ["rc_parent", "rc_child"])
                 #expect(try store.list().map(\.name) == ["rc_child", "rc_parent"])
             }
@@ -145,6 +147,9 @@ extension EmbeddedRubyTests {
                 await library.confirmInstall()
                 #expect(library.errorMessage == nil)
                 #expect(library.gems.map(\.name) == ["rc_child", "rc_parent"])
+                let parent = try #require(library.gems.first { $0.name == "rc_parent" })
+                #expect(library.metadataByName["rc_child"]?.requested == false)
+                #expect(library.deletion(of: parent).orphans.map(\.name) == ["rc_child"])
             }
         }
 
@@ -163,7 +168,7 @@ extension EmbeddedRubyTests {
                 // The downloader would throw URLError on its first call; getting
                 // alreadyInstalled instead proves validation ran first.
                 await #expect(throws: GemStoreError.alreadyInstalled("rc_child")) {
-                    try await installer.install(plan: plan) { _ in }
+                    try await installer.install(plan: plan, requested: "rc_child") { _ in }
                 }
             }
         }
@@ -182,7 +187,7 @@ extension EmbeddedRubyTests {
                 let plan = try await installer.plan(name: "rc_parent", requirement: nil)
 
                 do {
-                    _ = try await installer.install(plan: plan) { _ in }
+                    _ = try await installer.install(plan: plan, requested: "rc_parent") { _ in }
                     Issue.record("expected the install to fail")
                 } catch GemInstallerError.downloadTooLarge(let gem) {
                     #expect(gem == "rc_parent")
@@ -199,7 +204,9 @@ extension EmbeddedRubyTests {
                     store: store, downloader: downloader, fixture: fixture)
                 let plan = try await installer.plan(name: "rc_parent", requirement: nil)
 
-                let installed = try await installer.install(plan: plan) { _ in }
+                let installed = try await installer.install(
+                    plan: plan, requested: "rc_parent"
+                ) { _ in }
 
                 let parent = try #require(installed.first { $0.name == "rc_parent" })
                 let child = try #require(installed.first { $0.name == "rc_child" })
