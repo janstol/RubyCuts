@@ -109,7 +109,7 @@ struct GemVersionTests {
         #expect(GemVersion("latest") == nil)
         #expect(GemVersion("rc1.0") == nil)
         #expect(GemRequirement("latest") == nil)
-        #expect(try #require(GemVersion("1.0.rc1")).segments.count == 3)
+        #expect(GemVersion("1.0.rc1") != nil)
     }
 
     @Test func aDoubledOperatorIsRejected() {
@@ -149,7 +149,28 @@ struct GemVersionTests {
         #expect(!requirement.satisfied(by: try #require(GemVersion("2.0"))))
     }
 
-    @Test func pessimisticWithANonNumericSegmentToIncrementIsRejected() {
-        #expect(GemRequirement("~> 1.rc.0") == nil)
+    @Test func prereleaseRequirementsOrderStableReleasesAfterCandidates() throws {
+        let stable = try #require(GemVersion("2.0.0"))
+        let minimum = try #require(GemRequirement(">= 2.0.0.rc1"))
+        let maximum = try #require(GemRequirement("< 2.0.0.rc1"))
+        #expect(minimum.satisfied(by: stable))
+        #expect(!maximum.satisfied(by: stable))
+        let rc2 = try #require(GemVersion("2.0.rc2"))
+        #expect(rc2 < (try #require(GemVersion("2.0.rc10"))))
+        #expect(rc2 == GemVersion("2.0.0.rc.2.0"))
+        #expect(GemVersion("2.0-rc1") == GemVersion("2.0.pre.rc1"))
+    }
+
+    @Test func pessimisticBoundsKeepReleasePrecisionAndIgnoreTheSuffix() throws {
+        let patch = try #require(GemRequirement("~> 2.0.0.rc1"))
+        let minor = try #require(GemRequirement("~> 2.0.rc1"))
+        let next = try #require(GemVersion("2.1"))
+        #expect(patch.satisfied(by: try #require(GemVersion("2.0.5"))))
+        #expect(!patch.satisfied(by: try #require(GemVersion("2.1.rc1"))))
+        #expect(!patch.satisfied(by: next))
+        #expect(minor.satisfied(by: next))
+        let major = try #require(GemRequirement("~> 1.rc.0"))
+        #expect(major.satisfied(by: try #require(GemVersion("1.9"))))
+        #expect(!major.satisfied(by: try #require(GemVersion("2"))))
     }
 }
