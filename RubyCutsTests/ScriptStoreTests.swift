@@ -72,10 +72,68 @@ struct ScriptStoreTests {
 
         let script = try store.create(name: "draft", source: "old")
 
-        try store.write(script, source: "new")
+        _ = try store.write(script, source: "new", replacing: "old")
         #expect(try store.source(of: script) == "new")
         // The URL doesn't change on overwrite, only the contents.
         #expect(try store.list() == [script])
+    }
+
+    @Test func concurrentCreatesKeepEveryDraft() async throws {
+        let store = try makeStore()
+        defer { try? FileManager.default.removeItem(at: store.directoryURL) }
+
+        let drafts = (0..<12).map { String($0) }
+        let created = try await withThrowingTaskGroup(of: Script.self) { group in
+            for draft in drafts {
+                group.addTask { try store.create(name: "demo", source: draft) }
+            }
+            var scripts: Set<URL> = []
+            for try await script in group { scripts.insert(script.url) }
+            return scripts
+        }
+
+        #expect(created.count == drafts.count)
+        let listed = try store.list()
+        #expect(Set(listed.map(\.url)) == created)
+        #expect(try Set(listed.map { try store.source(of: $0) }) == Set(drafts))
+    }
+
+    @Test func staleSaveKeepsExternalChangesAndBothConflictCopies() throws {
+        let store = try makeStore()
+        defer { try? FileManager.default.removeItem(at: store.directoryURL) }
+        let script = try store.create(name: "draft", source: "original")
+        let prior = try store.create(name: "draft (conflict)", source: "previous")
+        try "external".write(to: script.url, atomically: true, encoding: .utf8)
+
+        let result = try store.write(script, source: "local", replacing: "original")
+        guard case .conflict(let current, let copy) = result else {
+            Issue.record("Expected a conflict copy")
+            return
+        }
+        #expect(current == "external")
+        #expect(try store.source(of: script) == "external")
+        #expect(try store.source(of: prior) == "previous")
+        #expect(copy.name == "draft (conflict)-2")
+        #expect(try store.source(of: copy) == "local")
+    }
+
+    @Test func identicalConcurrentEditsNeedNoConflictCopy() throws {
+        let store = try makeStore()
+        defer { try? FileManager.default.removeItem(at: store.directoryURL) }
+        let script = try store.create(name: "draft", source: "same")
+        _ = try store.write(script, source: "same", replacing: "original")
+        #expect(try store.list() == [script])
+    }
+
+    @Test func savingAfterDeletionDoesNotRecreateTheScript() throws {
+        let store = try makeStore()
+        defer { try? FileManager.default.removeItem(at: store.directoryURL) }
+        let script = try store.create(name: "draft", source: "original")
+        try store.delete(script)
+        #expect(throws: (any Error).self) {
+            _ = try store.write(script, source: "local", replacing: "original")
+        }
+        #expect(try store.list().isEmpty)
     }
 
     @Test func renameMovesAndReturnsTheNewURL() throws {

@@ -135,7 +135,7 @@ struct ScriptLibraryTests {
         let library = ScriptLibrary(store: store)
         let script = try #require(library.create(name: "before"))
         library.registerEditorSave(for: script) {
-            try? store.write(script, source: "flushed content")
+            _ = try? store.write(script, source: "flushed content", replacing: "")
             return true
         }
 

@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 
 /// An error raised while managing scripts through ``ScriptStore``.
@@ -147,11 +148,29 @@ struct ScriptStore: Sendable {
     nonisolated func create(name: String, source: String) throws -> Script {
         try ensureDirectory()
         let base = try Self.sanitizedBaseName(name)
-        let url = uniqueURL(forBaseName: base)
-        try Self.coordinateWriting(at: url, options: .forReplacing) { coordinatedURL in
-            try source.write(to: coordinatedURL, atomically: true, encoding: .utf8)
+        // Publish a complete file exclusively. A competing writer can claim the candidate after uniqueURL returns, even if it doesn't use file coordination.
+        let staging = try FileManager.default.url(
+            for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: directoryURL,
+            create: true)
+        defer { try? FileManager.default.removeItem(at: staging) }
+        let draft = staging.appending(component: "draft")
+        try Data(source.utf8).write(to: draft)
+
+        var suffix = 1
+        while true {
+            let url = uniqueURL(forBaseName: base, startingAt: suffix)
+            var published = false
+            try Self.coordinateWriting(at: url, options: []) { destination in
+                guard !Self.placeholderExists(for: destination) else { return }
+                if renamex_np(draft.path, destination.path, UInt32(RENAME_EXCL)) == 0 {
+                    published = true
+                } else if errno != EEXIST {
+                    throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+                }
+            }
+            if published { return Script(url: url) }
+            suffix += 1
         }
-        return Script(url: url)
     }
 
     /// Reads the script's source straight from disk, without coordination or
@@ -190,12 +209,29 @@ struct ScriptStore: Sendable {
         return source
     }
 
-    /// Overwrites the script's file with `source`. Atomic, so a crash mid-write
-    /// leaves the previous contents intact.
-    nonisolated func write(_ script: Script, source: String) throws {
-        try Self.coordinateWriting(at: script.url, options: .forReplacing) { coordinatedURL in
-            try source.write(to: coordinatedURL, atomically: true, encoding: .utf8)
+    nonisolated enum SaveResult {
+        case saved
+        case conflict(currentSource: String, copy: Script)
+    }
+
+    /// Compare and replace under one coordinated write. If the file changed independently, keep it in place and save the editor buffer as a sibling after releasing the coordinator.
+    nonisolated func write(_ script: Script, source: String, replacing original: String) throws
+        -> SaveResult
+    {
+        var conflict: String?
+        try Self.coordinateWriting(at: script.url, options: []) { url in
+            try Self.requireRegularFile(url)
+            let current = try String(contentsOf: url, encoding: .utf8)
+            if current.utf8.elementsEqual(source.utf8) { return }
+            guard current.utf8.elementsEqual(original.utf8) else {
+                conflict = current
+                return
+            }
+            try source.write(to: url, atomically: true, encoding: .utf8)
         }
+        guard let conflict else { return .saved }
+        let copy = try create(name: "\(script.name) (conflict)", source: source)
+        return .conflict(currentSource: conflict, copy: copy)
     }
 
     /// Renames `script` to `newName` by moving its file, and returns the
@@ -409,16 +445,16 @@ struct ScriptStore: Sendable {
     /// overwritten. A name taken only by an evicted iCloud placeholder counts
     /// as taken. Used by ``create(name:source:)`` and by ``ScriptStorage``
     /// when it moves local scripts into iCloud.
-    nonisolated func uniqueURL(forBaseName base: String) -> URL {
+    nonisolated func uniqueURL(forBaseName base: String, startingAt suffix: Int = 1) -> URL {
         func isTaken(_ url: URL) -> Bool {
             FileManager.default.fileExists(atPath: url.path(percentEncoded: false))
                 || Self.placeholderExists(for: url)
         }
         let initial = directoryURL.appending(component: base).appendingPathExtension("rb")
-        if !isTaken(initial) {
+        if suffix == 1, !isTaken(initial) {
             return initial
         }
-        var n = 2
+        var n = max(2, suffix)
         while true {
             let candidate =
                 directoryURL

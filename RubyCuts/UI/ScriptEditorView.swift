@@ -138,7 +138,7 @@ struct ScriptEditorView: View {
     /// completes, so the "Edited" marker can't flash on briefly while the
     /// `.task` below is still populating `source`.
     private var isDirty: Bool {
-        didLoad && sourceText != savedSource
+        didLoad && !sourceText.utf8.elementsEqual(savedSource.utf8)
     }
 
     /// The plain characters of ``source``, without highlighting attributes:
@@ -292,9 +292,7 @@ struct ScriptEditorView: View {
         loadError = nil
         do {
             let text = try await store.loadSource(of: script)
-            source = RubySyntaxHighlighting.highlighted(text)
-            savedSource = text
-            lastHighlightedText = text
+            displaySavedSource(text)
             didLoad = true
             onFlushHookChange(flushForRename)
         } catch {
@@ -478,6 +476,12 @@ struct ScriptEditorView: View {
         .disabled(!didLoad || isRunning)
     }
 
+    private func displaySavedSource(_ text: String) {
+        source = RubySyntaxHighlighting.highlighted(text)
+        savedSource = text
+        lastHighlightedText = text
+    }
+
     /// Writes `source` to disk. `silent` distinguishes an autosave (the view
     /// may be disappearing, so the local alert may never be seen; report
     /// through ``onSaveError`` instead) from the explicit Save button (the
@@ -502,23 +506,33 @@ struct ScriptEditorView: View {
         if silent && !FileManager.default.fileExists(atPath: script.url.path) {
             return true
         }
+        guard isDirty else { return true }
+        let message: String
         do {
             let text = sourceText
-            try store.write(script, source: text)
-            savedSource = text
-            errorMessage = nil
-            onSaved()
-            return true
-        } catch {
-            let message = error.localizedDescription
-            if silent {
-                onSaveError(message)
-            } else {
-                errorMessage = message
-                showError = true
+            switch try store.write(script, source: text, replacing: savedSource) {
+            case .saved:
+                savedSource = text
+                errorMessage = nil
+                onSaved()
+                return true
+            case .conflict(let current, let copy):
+                displaySavedSource(current)
+                onSaved()
+                message =
+                    "“\(script.name)” changed elsewhere. "
+                    + "Your edits were saved as “\(copy.name)”. The original file was left unchanged."
             }
-            return false
+        } catch {
+            message = error.localizedDescription
         }
+        if silent {
+            onSaveError(message)
+        } else {
+            errorMessage = message
+            showError = true
+        }
+        return false
     }
 
     /// Writes any unsaved source to disk so a rename started elsewhere (the
