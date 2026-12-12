@@ -412,29 +412,15 @@ actor RubyRuntime {
         // scripts/build-cruby.rb), so `require 'rbconfig'` resolves it.
         loadRbConfig()
         configureTLS()
-        hardenProcessExit()
+        try hardenProcessExit()
         installNativeBridge()
         installWidgetUI()
         installGemPaths()
         recordBootConstants()
     }
 
-    /// Overrides `Kernel#exit!` and `Kernel#abort` to raise a catchable
-    /// `SystemExit` instead of terminating the host process.
-    ///
-    /// `exit!` (and `abort`, which routes through it) calls the real C `exit()`
-    /// directly, bypassing `rb_eval_string_protect`'s catch, so a script
-    /// containing `exit!` would kill the whole app, not just fail the run. Plain
-    /// `exit` already raises `SystemExit`, which `_protect` catches as a normal
-    /// exception, so it needs no override. Redefining `exit!`/`abort` in Ruby
-    /// shadows the C implementations: a `def` in `module Kernel` replaces the
-    /// registered C method, and the raised `SystemExit` is caught downstream as
-    /// `TAG_RAISE` and surfaced as a run error, exactly the "script exits ->
-    /// run fails" behavior both the console and the App Intents rely on.
-    ///
-    /// Best-effort and non-fatal: if the redefine fails, Ruby itself still works;
-    /// only `exit!`/`abort` would still terminate the host.
-    private func hardenProcessExit() {
+    /// CRuby registers separate methods on Kernel and Process. Replace all three call forms before running a script so an immediate exit raises a catchable SystemExit.
+    private func hardenProcessExit() throws {
         let code = """
             module Kernel
               def exit!(status = true)
@@ -450,13 +436,14 @@ actor RubyRuntime {
                 $stderr.puts msg if msg
                 raise SystemExit.new(1)
               end
+              module_function :exit!, :abort
+            end
+            module Process
+              def self.exit!(...) = Kernel.exit!(...)
+              def self.abort(...) = Kernel.abort(...)
             end
             """
-        do {
-            _ = try evalRaw(code)
-        } catch {
-            // Non-fatal: exit!/abort would still terminate the host.
-        }
+        _ = try evalRaw(code)
     }
 
     /// Installs the Swift-native capability bridge (``NativeBridge``) and evals

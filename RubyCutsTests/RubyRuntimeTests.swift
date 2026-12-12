@@ -428,10 +428,24 @@ extension EmbeddedRubyTests {
 
         // MARK: - exit!/abort hardening
         //
-        // Guards RubyRuntime.hardenProcessExit: exit!/abort call the real C exit()
-        // directly, bypassing rb_eval_string_protect's catch, so a bare `exit!`
-        // would kill the host app. Boot overrides Kernel#exit!/#abort to raise a
-        // catchable SystemExit instead, so the run fails rather than the app dying.
+        @Test func qualifiedExitMethodsRaiseWithoutTerminatingTheHost() async throws {
+            // Check the binding before invoking anything so a missing override fails the test without killing the test runner.
+            let statuses = try await RubyRuntime.shared.evaluate(
+                """
+                [Kernel, Process].flat_map do |receiver|
+                  [:exit!, :abort].map do |name|
+                    callable = receiver.method(name)
+                    next :native unless callable.source_location
+                    begin
+                      name == :exit! ? callable.call(7) : callable.call
+                    rescue SystemExit => error
+                      error.status
+                    end
+                  end
+                end
+                """)
+            #expect(statuses == "[7, 1, 7, 1]")
+        }
 
         @Test func exitBangDoesNotKillTheHost() async {
             // Before the override this terminated the test runner. Now it surfaces as
