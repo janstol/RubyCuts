@@ -367,6 +367,7 @@
 				7A1D6E010000000000000012 /* Sources */,
 				7A1D6E010000000000000013 /* Frameworks */,
 				7A1D6E010000000000000014 /* Resources */,
+				7A1D6E01000000000000A001 /* Reject weak libSystem imports */,
 			);
 			buildRules = (
 			);
@@ -492,6 +493,26 @@
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
 			shellScript = "if [ ! -f \"${CRUBY_DIR}/lib/${PLATFORM_NAME}/libruby-static.a\" ]; then\n    echo \"error: CRuby not built for ${PLATFORM_NAME}. Run: ruby scripts/build-cruby.rb\"\n    exit 1\nfi\nif [ ! -d \"${CRUBY_DIR}/stdlib\" ]; then\n    echo \"error: CRuby stdlib not bundled. Run: ruby scripts/build-cruby.rb\"\n    exit 1\nfi\n";
+		};
+		7A1D6E01000000000000A001 /* Reject weak libSystem imports */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(TARGET_BUILD_DIR)/$(EXECUTABLE_PATH)",
+			);
+			name = "Reject weak libSystem imports";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(DERIVED_FILE_DIR)/weak-libsystem-imports-checked",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# A libSystem function the SDK marks as newer than the deployment target gets weak-imported and is NULL on older OS versions. CRuby calls such functions without an availability check (pipe2 crashed the VM boot on macOS 26), so fail the build instead. __availability_version_check is what @available itself uses and is fine.\nweak=$(xcrun dyld_info -imports \"${TARGET_BUILD_DIR}/${EXECUTABLE_PATH}\" | grep 'weak-import' | grep '(from libSystem)' | grep -v '__availability_version_check')\nif [ -n \"$weak\" ]; then\n    echo \"error: RubyCutsVM weak-imports libSystem functions that may be missing at the deployment target. Add them to NEWER_THAN_DEPLOYMENT_TARGET_AC_OVERRIDES in scripts/build-cruby.rb and rebuild CRuby:\"\n    echo \"$weak\"\n    exit 1\nfi\ntouch \"${DERIVED_FILE_DIR}/weak-libsystem-imports-checked\"\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 

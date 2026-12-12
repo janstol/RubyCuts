@@ -103,6 +103,12 @@ CACERT_SHA256 = "f66dff1bdf8f96060b8177976f8b7d9254bc89bc4db933d769f7384d28480bc
 
 IOS_DEPLOYMENT_TARGET = "26.0" # matches IPHONEOS_DEPLOYMENT_TARGET in the project
 
+# Functions the Xcode 27 SDK declares as available only from macOS/iOS 27, newer than our 26.0 deployment target. Autoconf only checks that they link, so Ruby would call them, but they get weak-imported and are NULL on 26.x: rb_cloexec_pipe calls pipe2 while the VM boots, so the first script run crashed on macOS 26. Applied to every target. The "Check CRuby is built" build phase also rejects any other weak libSystem import, to catch the next function a new SDK adds this way.
+NEWER_THAN_DEPLOYMENT_TARGET_AC_OVERRIDES = {
+  "ac_cv_func_dup3" => "no",
+  "ac_cv_func_pipe2" => "no",
+}.freeze
+
 # Functions the iOS SDK declares but doesn't let an app call. Autoconf finds them and Ruby then emits calls that fail App Store review or crash. From the xord/cruby recipe.
 IOS_AC_OVERRIDES = {
   "ac_cv_func_backtrace" => "no",
@@ -110,8 +116,6 @@ IOS_AC_OVERRIDES = {
   "ac_cv_func_syscall" => "no",
   "ac_cv_func___syscall" => "no",
   "ac_cv_func_getentropy" => "no",
-  "ac_cv_func_dup3" => "no",
-  "ac_cv_func_pipe2" => "no",
 }.freeze
 
 # One row per SDK/arch this project builds for. lib_subdir/include_subdir are exactly Xcode's PLATFORM_NAME values, so Config/Shared.xcconfig and the "Check CRuby is built" build phase can key off $(PLATFORM_NAME) instead of enumerating SDKs. The shape of this table, not just the macOS row, was deliberate from the start: the iphoneos/iphonesimulator rows below add their own flag set (a --host + triple, --without-fiddle, the syscall/backtrace autoconf overrides) without restructuring the build functions.
@@ -723,7 +727,7 @@ def configure_and_make!(key, target)
     "CFLAGS" => cflags,
     target[:deployment_target_env] => target[:deployment_target],
     "LDFLAGS" => third_party_ldflags,
-  }
+  }.merge(NEWER_THAN_DEPLOYMENT_TARGET_AC_OVERRIDES)
   # Cross-compiles (the iOS rows) can't rely on the toolchain's default SDK and must force it explicitly; a native build picks up Xcode's default.
   env["SDKROOT"] = sdk_path if target[:host]
 
