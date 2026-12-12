@@ -92,14 +92,14 @@ jobs:
           key: cruby-xcode27.2-${{ hashFiles('scripts/build-cruby.rb') }}
           fail-on-cache-miss: true
 
-      # Signing stays off: the iCloud entitlement needs a provisioning
-      # profile, which CI doesn't have. Unsigned, the app runs unsandboxed
-      # with iCloud unavailable, which the tests don't depend on.
+      # CI has no provisioning profile. Supply a placeholder prefix for the query test and skip only the two tests that access the shared Keychain.
       - name: Build and test
         run: |
           xcodebuild -project RubyCuts.xcodeproj -scheme RubyCuts \
             -destination '${{ matrix.destination }}' \
-            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_ALLOWED=NO AppIdentifierPrefix=CI. \
+            '-skip-testing:RubyCutsTests/SecretStoreTests/lifecycle()' \
+            '-skip-testing:RubyCutsTests/EmbeddedRubyTests/SecretsCapabilityTests/rubyReadAndWrite()' \
             test ${{ matrix.only-testing }}
 
       - name: List simulators
