@@ -132,6 +132,7 @@ struct ScriptListView: View {
                 ScriptEditorView(
                     script: script,
                     store: library.storeForEditing,
+                    diskModifiedAt: library.scripts.first { $0 == script }?.modifiedAt,
                     onSaveError: { library.errorMessage = $0 },
                     onSaved: { library.refresh() },
                     onRename: { newName in

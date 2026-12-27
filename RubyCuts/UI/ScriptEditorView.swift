@@ -41,6 +41,9 @@ struct ScriptEditorView: View {
     let script: Script
     let store: ScriptStore
 
+    /// When the script's file last changed, from the list's latest scan. `script` is the value that was selected and keeps its old date, so the owner passes the current one here. A change makes the editor check the file again (see ``reloadIfUnedited()``).
+    var diskModifiedAt: Date?
+
     /// Called when an autosave (triggered by ``onDisappear`` or a
     /// scene-phase change) fails, since the local alert can't be relied on to
     /// be seen at that point. Defaults to a no-op so previews and tests that
@@ -182,6 +185,13 @@ struct ScriptEditorView: View {
                 if newPhase != .active && isDirty {
                     save(silent: true)
                 }
+                // Scripts kept on the device have no sync monitor, so an edit made in another app is picked up on return.
+                if newPhase == .active {
+                    Task { await reloadIfUnedited() }
+                }
+            }
+            .onChange(of: diskModifiedAt) { _, _ in
+                Task { await reloadIfUnedited() }
             }
             .onChange(of: source) { _, _ in rehighlight() }
             // A widget script that reads WidgetUI.family laid itself out for the old size, so build it again for the new one. Other layouts are only redrawn, without running the script again.
@@ -298,6 +308,20 @@ struct ScriptEditorView: View {
             onFlushHookChange(flushForRename)
         } catch {
             loadError = error.localizedDescription
+        }
+    }
+
+    /// Shows the file's current text after it changed elsewhere (another device through iCloud, or another editor), so Run doesn't use an old version and the next edit doesn't end in a conflict copy. Unsaved edits are never replaced: ``save(silent:)`` handles those when they're written.
+    ///
+    /// A failed read is ignored, because the text already on screen is still usable and saving compares against the file again.
+    private func reloadIfUnedited() async {
+        guard didLoad, !isDirty else { return }
+        let savedBeforeReading = savedSource
+        guard let current = try? await store.loadSource(of: script) else { return }
+        if EditorReload.shouldShow(
+            current, buffer: sourceText, saved: savedSource, savedBeforeReading: savedBeforeReading)
+        {
+            displaySavedSource(current)
         }
     }
 
@@ -643,6 +667,18 @@ nonisolated struct WidgetRefresh {
     mutating func didSave(_ source: String) -> Bool {
         defer { pendingSource = nil }
         return pendingSource?.utf8.elementsEqual(source.utf8) == true
+    }
+}
+
+/// Decides whether text read from disk may replace the editor's buffer.
+nonisolated enum EditorReload {
+    /// `false` if the user edited or saved while the file was being read, since `current` may then be older than the buffer, and if there's nothing new to show.
+    static func shouldShow(
+        _ current: String, buffer: String, saved: String, savedBeforeReading: String
+    ) -> Bool {
+        buffer.utf8.elementsEqual(saved.utf8)
+            && saved.utf8.elementsEqual(savedBeforeReading.utf8)
+            && !current.utf8.elementsEqual(saved.utf8)
     }
 }
 
