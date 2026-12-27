@@ -7,11 +7,16 @@
 - Store secrets in Keychain through Settings → Secrets or `Device::Secrets`. Saved scripts and inline Ruby in Shortcuts can read and replace values by name. Widgets can only read them. Secrets sync across devices when iCloud Keychain is enabled.
 - The console and Copy All mask matching secret values read or written during the run.
 
+### Changed
+
+- Updated the embedded Ruby to 3.4.13, which fixes vulnerabilities in regular expressions and string case conversion. Also updated OpenSSL to 3.5.10, SQLite to 3.54.1, the `sqlite3` gem to 2.10.2 and the CA certificates.
+
 ### Fixed
 
 - Fixed a crash on macOS 26 when running the first script after launching RubyCuts.
 - Creating multiple scripts with the same name at once now gives each one a unique filename.
 - If you edit a script in RubyCuts and another editor, saving or autosaving now keeps the external version in place and saves your edits in a separate `(conflict)` script.
+- An open script with no unsaved edits now updates when it changes on another device or in another editor.
 - Calling `Kernel.exit!` or `Process.exit!` now stops the script without quitting RubyCuts.
 - When you preview unsaved widget edits, RubyCuts now requests a widget refresh only after you save the previewed version.
 - Gem requirements that mention prereleases now follow RubyGems ordering. For example, `2.0.0` satisfies `>= 2.0.0.rc1`.
