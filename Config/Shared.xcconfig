@@ -24,6 +24,6 @@ APP_BUNDLE_IDENTIFIER = dev.stol.RubyCuts
 SECRETS_ACCESS_GROUP = $(AppIdentifierPrefix)$(APP_BUNDLE_IDENTIFIER).secrets
 
 // The version, shared by the app and the widget extension (App Store Connect flags an extension whose version differs from its app's) and by the iOS and macOS builds. Change it here, not in Xcode's General tab: that writes a per-target setting that would override this one.
-MARKETING_VERSION = 1.1.0
+MARKETING_VERSION = 1.2.0
 // The build number: one counter for both platforms, so iOS and macOS uploads of the same release get the same number. It never goes back down, not even for a new MARKETING_VERSION, because the Mac App Store requires build numbers to increase across versions. Bump it with `mise run bump:build` before releasing.
 CURRENT_PROJECT_VERSION = 100
