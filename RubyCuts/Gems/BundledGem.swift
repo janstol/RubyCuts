@@ -25,6 +25,6 @@ struct BundledGem: Identifiable, Hashable, Sendable {
 
     /// Every gem baked into this build. Currently just `sqlite3`.
     nonisolated static let all: [BundledGem] = [
-        BundledGem(name: "sqlite3", version: "2.9.6")
+        BundledGem(name: "sqlite3", version: "2.10.2")
     ]
 }

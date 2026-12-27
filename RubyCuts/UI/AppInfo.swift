@@ -12,7 +12,7 @@ nonisolated struct AppInfo: Equatable {
     /// The build number (`CFBundleVersion`, from `CURRENT_PROJECT_VERSION`), e.g. `"2"`.
     let build: String
 
-    /// The embedded CRuby's version, e.g. `"3.4.9"`.
+    /// The embedded CRuby's version, e.g. `"3.4.13"`.
     let rubyVersion: String
 
     /// The app's own version and build, using the embedded runtime's Ruby version.

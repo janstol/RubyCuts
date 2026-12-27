@@ -33,7 +33,7 @@ See the [changelog](CHANGELOG.md) for release history and upcoming changes.
 
 ## Features
 
-- **Real Ruby.** CRuby 3.4.9 (MRI) embedded in the app, with its standard library: `json`, `csv`, `yaml`, `net/http` over HTTPS, `openssl` and more.
+- **Real Ruby.** CRuby 3.4.13 (MRI) embedded in the app, with its standard library: `json`, `csv`, `yaml`, `net/http` over HTTPS, `openssl` and more.
 - **Shortcuts actions.** "Run Inline Ruby" and "Run Ruby Script" take `ARGV` (a list), `STDIN` and `ENV` from the Shortcut and return `STDOUT` to the next action. A script that raises or writes to `STDERR` fails the Shortcut with Ruby's error message.
 - **Script editor.** Syntax highlighting, a console with output, errors, backtrace and timing, a Stop button for runaway scripts, plus search, sort, rename and sample scripts to start from.
 - **iCloud Drive sync.** Scripts live in a "RubyCuts" folder in iCloud Drive, so they sync between your devices and you can edit them in any editor. Without iCloud they're kept on the device.

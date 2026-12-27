@@ -18,8 +18,8 @@ SRC_DIR = File.join(BUILD_DIR, "src")
 VENDOR_DIR = File.join(ROOT, "Vendor", "CRuby")
 STDLIB_DEST = File.join(VENDOR_DIR, "stdlib")
 
-RUBY_VERSION_PIN = "3.4.9"
-RUBY_VERSION_SHA256 = "7bb4d4f5e807cc27251d14d9d6086d182c5b25875191e44ab15b709cd7a7dd9c"
+RUBY_VERSION_PIN = "3.4.13"
+RUBY_VERSION_SHA256 = "d0d3bf3dd8c224a3c3b7ecd816a0f1b2cbcf4f87b5afcbdbe91d3fef177f351a"
 RUBY_SERIES = RUBY_VERSION_PIN.split(".")[0, 2].join(".") # "3.4", the cache.ruby-lang.org series dir
 RUBY_ABI_VERSION = "#{RUBY_SERIES}.0" # "3.4.0", the header dir name CRuby installs under
 
@@ -35,8 +35,9 @@ SOURCE_DIR = File.join(SRC_DIR, "ruby-#{RUBY_VERSION_PIN}")
 # redirects to the GitHub release asset), libyaml cross-checked against the
 # sha512 in Arch Linux's libyaml PKGBUILD (libyaml publishes no sibling
 # checksum). Do not trust a third-party repo for these. Re-verify on bump.
-OPENSSL_VERSION_PIN = "3.6.3"
-OPENSSL_SHA256 = "243a86649cf6f23eeb6a2ff2456e09e5d77dd9018a54d3d96b0c6bdd6ba6c7f1"
+# 3.5 is the LTS series, supported until 2030-04-08. Newer series such as 3.6 only get 13 months.
+OPENSSL_VERSION_PIN = "3.5.10"
+OPENSSL_SHA256 = "809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03"
 OPENSSL_TARBALL_URL = "https://github.com/openssl/openssl/releases/download/openssl-#{OPENSSL_VERSION_PIN}/openssl-#{OPENSSL_VERSION_PIN}.tar.gz"
 OPENSSL_TARBALL_PATH = File.join(SRC_DIR, "openssl-#{OPENSSL_VERSION_PIN}.tar.gz")
 OPENSSL_SOURCE_DIR = File.join(SRC_DIR, "openssl-#{OPENSSL_VERSION_PIN}")
@@ -60,22 +61,22 @@ LIBYAML_SOURCE_DIR = File.join(SRC_DIR, "yaml-#{LIBYAML_VERSION_PIN}")
 # lifted verbatim from the sqlite3 gem's own dependencies.yml pin, whose
 # comment records that this SHA256 was cross-checked against sqlite.org's
 # own published SHA3-256 for the same tarball
-# (025328da165109f48abccc6e7478508060804412bed2bd81d47e98ba1b72983b);
+# (b6ced585c750916b1052667239a12c25a7ff34e7f06e1e6e01ecb0427657d9c4);
 # the same "don't trust a lone hash" discipline as the OpenSSL/libyaml pins
 # above.
-SQLITE_VERSION_PIN = "3.53.2"
-SQLITE_TARBALL_SHA256 = "588ad51949419a56ebe81fe56193d510c559eb94c9a57748387860b5d3069316"
-SQLITE_TARBALL_URL = "https://sqlite.org/2026/sqlite-autoconf-3530200.tar.gz"
-SQLITE_TARBALL_PATH = File.join(SRC_DIR, "sqlite-autoconf-3530200.tar.gz")
-SQLITE_SOURCE_DIR = File.join(SRC_DIR, "sqlite-autoconf-3530200")
+SQLITE_VERSION_PIN = "3.54.1"
+SQLITE_TARBALL_SHA256 = "926ef8d3eab93fbf6e06011901273eec076b25594a4e1cdadd50c987f4f6d64e"
+SQLITE_TARBALL_URL = "https://sqlite.org/2026/sqlite-autoconf-3540100.tar.gz"
+SQLITE_TARBALL_PATH = File.join(SRC_DIR, "sqlite-autoconf-3540100.tar.gz")
+SQLITE_SOURCE_DIR = File.join(SRC_DIR, "sqlite-autoconf-3540100")
 
-# The latest non-prerelease `platform: "ruby"` sqlite3 gem version as of this
-# writing. SHA256 is rubygems.org's own published `sha` for this version
+# A non-prerelease `platform: "ruby"` sqlite3 gem version. Not always the very
+# latest: a release only days old is left to settle first. SHA256 is rubygems.org's own published `sha` for this version
 # (from https://rubygems.org/api/v1/versions/sqlite3.json), the same value
 # RubyGemsAPI/GemInstaller verify a downloaded gem against at runtime, so
 # this pin is checked the identical way an app-installed gem would be.
-SQLITE3_GEM_VERSION_PIN = "2.9.6"
-SQLITE3_GEM_SHA256 = "956fe606956420d04ac7157d3ace620c8caba2135b2e05c76e483493da24d08e"
+SQLITE3_GEM_VERSION_PIN = "2.10.2"
+SQLITE3_GEM_SHA256 = "f1ea68cd3287f8a49f39a088ac9e4bd0ef4e7f394c3d4a60dd4c7e44b0566964"
 SQLITE3_GEM_URL = "https://rubygems.org/downloads/sqlite3-#{SQLITE3_GEM_VERSION_PIN}.gem"
 SQLITE3_GEM_PATH = File.join(SRC_DIR, "sqlite3-#{SQLITE3_GEM_VERSION_PIN}.gem")
 # Where extract_sqlite3_gem! unpacks the gem's data.tar.gz payload: a
@@ -97,9 +98,9 @@ SQLITE3_GEM_SOURCE_DIR = File.join(SRC_DIR, "sqlite3-gem")
 # change, so a fresh checkout (CI) would fail the pin while a machine with the
 # file already downloaded wouldn't notice. To refresh, pick a newer date from
 # https://curl.se/docs/caextract.html and update both lines.
-CACERT_PEM_URL = "https://curl.se/ca/cacert-2026-08-13.pem"
+CACERT_PEM_URL = "https://curl.se/ca/cacert-2026-12-03.pem"
 CACERT_PEM_PATH = File.join(SRC_DIR, "cacert.pem")
-CACERT_SHA256 = "f66dff1bdf8f96060b8177976f8b7d9254bc89bc4db933d769f7384d28480bc9"
+CACERT_SHA256 = "e356a5219f234da64b8589947e3a6f1ed9fc0906358c8d354d804bf3c0ff2f12"
 
 IOS_DEPLOYMENT_TARGET = "26.0" # matches IPHONEOS_DEPLOYMENT_TARGET in the project
 
@@ -225,7 +226,7 @@ def download_and_verify!
   download_and_verify_tarball!(OPENSSL_TARBALL_URL, OPENSSL_TARBALL_PATH, OPENSSL_SHA256, "openssl-#{OPENSSL_VERSION_PIN}.tar.gz")
   download_and_verify_tarball!(LIBYAML_TARBALL_URL, LIBYAML_TARBALL_PATH, LIBYAML_SHA256, "yaml-#{LIBYAML_VERSION_PIN}.tar.gz")
   download_and_verify_tarball!(
-    SQLITE_TARBALL_URL, SQLITE_TARBALL_PATH, SQLITE_TARBALL_SHA256, "sqlite-autoconf-3530200.tar.gz"
+    SQLITE_TARBALL_URL, SQLITE_TARBALL_PATH, SQLITE_TARBALL_SHA256, "sqlite-autoconf-3540100.tar.gz"
   )
   download_and_verify_tarball!(
     SQLITE3_GEM_URL, SQLITE3_GEM_PATH, SQLITE3_GEM_SHA256, "sqlite3-#{SQLITE3_GEM_VERSION_PIN}.gem"
@@ -254,7 +255,7 @@ def extract!
   extract_tarball!(TARBALL_PATH, SOURCE_DIR, "ruby-#{RUBY_VERSION_PIN}", "configure")
   extract_tarball!(OPENSSL_TARBALL_PATH, OPENSSL_SOURCE_DIR, "openssl-#{OPENSSL_VERSION_PIN}", "Configure")
   extract_tarball!(LIBYAML_TARBALL_PATH, LIBYAML_SOURCE_DIR, "yaml-#{LIBYAML_VERSION_PIN}", "configure")
-  extract_tarball!(SQLITE_TARBALL_PATH, SQLITE_SOURCE_DIR, "sqlite-autoconf-3530200", "sqlite3.c")
+  extract_tarball!(SQLITE_TARBALL_PATH, SQLITE_SOURCE_DIR, "sqlite-autoconf-3540100", "sqlite3.c")
   extract_sqlite3_gem!
 end
 
@@ -466,12 +467,14 @@ def install_sqlite3_ext_sources!
     end
 
     %w[
-      rb_enc_interned_str_cstr rb_proc_arity rb_integer_pack
+      rb_enc_interned_str_cstr rb_enc_interned_str rb_proc_arity rb_integer_pack
       sqlite3_initialize sqlite3_backup_init sqlite3_column_database_name
       sqlite3_open_v2 sqlite3_prepare_v2
     ].each { |func| have_func(func) }
     have_func("sqlite3_db_name", "sqlite3.h")
     have_func("sqlite3_error_offset", "sqlite3.h")
+    have_func("sqlite3_serialize", "sqlite3.h")
+    have_func("sqlite3_deserialize", "sqlite3.h")
     have_type("sqlite3_int64", "sqlite3.h")
     have_type("sqlite3_uint64", "sqlite3.h")
 

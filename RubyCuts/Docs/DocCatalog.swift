@@ -252,9 +252,9 @@ nonisolated enum DocCatalog {
         id: "ruby-environment",
         kind: .guide,
         title: "Ruby Environment",
-        summary: "CRuby 3.4.9 with the standard library bundled.",
+        summary: "CRuby 3.4.13 with the standard library bundled.",
         overview: """
-            RubyCuts embeds CRuby 3.4.9 directly. No system Ruby is involved, and nothing needs to be installed.
+            RubyCuts embeds CRuby 3.4.13 directly. No system Ruby is involved, and nothing needs to be installed.
 
             The standard library is bundled, including json, csv, net/http, uri, date, yaml and openssl. HTTPS requests work out of the box.
             """,
@@ -265,7 +265,7 @@ nonisolated enum DocCatalog {
             DocExample(
                 title: "Print the Ruby version",
                 code: "puts RUBY_VERSION",
-                verification: .runs(expectedStdout: "3.4.9\n")),
+                verification: .runs(expectedStdout: "3.4.13\n")),
             DocExample(
                 title: "Fetch a web page",
                 code: #"""

@@ -16,7 +16,7 @@ nonisolated struct RubyDocLink: Identifiable, Hashable, Sendable {
 
     var id: String { name }
 
-    /// The Ruby 3.4 API docs, matching the embedded CRuby 3.4.9.
+    /// The Ruby 3.4 API docs, matching the embedded CRuby 3.4.13.
     static let baseURL = URL(string: "https://docs.ruby-lang.org/en/3.4/")!
 
     /// A page under ``baseURL``, e.g. `"Net/HTTP.html"`.

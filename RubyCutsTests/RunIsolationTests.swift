@@ -34,7 +34,7 @@ extension EmbeddedRubyTests {
             _ = await RubyRuntime.shared.run("1")
             let result = await RubyRuntime.shared.run(
                 "puts [RUBY_VERSION, ARGV.class, RbConfig.class, WidgetUI.class].inspect")
-            #expect(result.stdout == #"["3.4.9", Array, Module, Class]"# + "\n")
+            #expect(result.stdout == #"["3.4.13", Array, Module, Class]"# + "\n")
         }
     }
 }

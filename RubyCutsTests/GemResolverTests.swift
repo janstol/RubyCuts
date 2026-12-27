@@ -127,7 +127,7 @@ struct GemResolverTests {
             ]
         ]
         let resolver = GemResolver(api: StubRubyGemsAPI(catalog: catalog))
-        let bundled = ["sqlite3": try #require(GemVersion("2.9.6"))]
+        let bundled = ["sqlite3": try #require(GemVersion("2.10.2"))]
 
         let plan = try await resolver.resolve(
             name: "needs-sqlite3", requirement: nil, installed: [:], bundled: bundled

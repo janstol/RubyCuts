@@ -10,13 +10,13 @@ The configure flags and several of the workarounds below (especially the iOS-spe
 
 | | |
 |---|---|
-| Version | 3.4.9 |
-| Source | `https://cache.ruby-lang.org/pub/ruby/3.4/ruby-3.4.9.tar.gz` |
-| SHA256 | `7bb4d4f5e807cc27251d14d9d6086d182c5b25875191e44ab15b709cd7a7dd9c` |
+| Version | 3.4.13 |
+| Source | `https://cache.ruby-lang.org/pub/ruby/3.4/ruby-3.4.13.tar.gz` |
+| SHA256 | `d0d3bf3dd8c224a3c3b7ecd816a0f1b2cbcf4f87b5afcbdbe91d3fef177f351a` |
 
 Both live as constants at the top of `scripts/build-cruby.rb`, which downloads and verifies the tarball before building.
 
-3.4.9 is the latest stable release as of this writing (no 3.4 has been superseded by a 3.5 release yet). Its minor version (3.4) matches the host Ruby pinned in `mise.toml`, which matters because CRuby's build needs a "base Ruby" to run its own generator scripts during the build; when the host Ruby's minor already matches the target, `--with-baseruby` and a separate native bootstrap build aren't necessary.
+3.4.13 fixes seven memory-safety vulnerabilities in Ruby's regular expression engine and string case conversion (November 2026). RubyCuts stays on the 3.4 series for now. Its minor version (3.4) matches the host Ruby pinned in `mise.toml`, which matters because CRuby's build needs a "base Ruby" to run its own generator scripts during the build; when the host Ruby's minor already matches the target, `--with-baseruby` and a separate native bootstrap build aren't necessary.
 
 ## Building
 
@@ -89,7 +89,7 @@ Two third-party C libraries are cross-compiled per target and merged into `libru
 
 | | |
 |---|---|
-| OpenSSL | 3.6.3, `https://github.com/openssl/openssl/releases/download/openssl-3.6.3/openssl-3.6.3.tar.gz` |
+| OpenSSL | 3.5.10, `https://github.com/openssl/openssl/releases/download/openssl-3.5.10/openssl-3.5.10.tar.gz` |
 | libyaml | 0.2.5, `https://github.com/yaml/libyaml/releases/download/0.2.5/yaml-0.2.5.tar.gz` |
 
 The SHA256s are verified against the official sources (OpenSSL against the `.sha256` published alongside the release; libyaml, which publishes no sibling checksum, cross-checked against the sha512 in Arch Linux's libyaml PKGBUILD), not a third-party repo. Re-verify on bump.
@@ -108,8 +108,8 @@ This needs two pins, not one, both at the top of `scripts/build-cruby.rb` alongs
 
 | | |
 |---|---|
-| SQLite | 3.53.2, `https://sqlite.org/2026/sqlite-autoconf-3530200.tar.gz` |
-| sqlite3 gem | 2.9.6, `https://rubygems.org/downloads/sqlite3-2.9.6.gem` |
+| SQLite | 3.54.1, `https://sqlite.org/2026/sqlite-autoconf-3540100.tar.gz` |
+| sqlite3 gem | 2.10.2, `https://rubygems.org/downloads/sqlite3-2.10.2.gem` |
 
 The SQLite pin isn't chosen independently: it's lifted verbatim from the sqlite3 gem's own `dependencies.yml`, whose comment records that the SHA256 was cross-checked against sqlite.org's own published SHA3-256 for the same tarball, the same "don't trust a lone hash" discipline the OpenSSL/libyaml pins use. The gem pin's SHA256 is rubygems.org's own published `sha` for that version (from `https://rubygems.org/api/v1/versions/sqlite3.json`), the identical value `RubyGemsAPI`/`GemInstaller` verify a downloaded gem against at runtime, just checked once at build time instead of on every install.
 
@@ -127,7 +127,7 @@ The SQLite pin isn't chosen independently: it's lifted verbatim from the sqlite3
 
 **The Ruby side.** `install_sqlite3_ruby_lib!` copies the gem's `lib/sqlite3.rb` + `lib/sqlite3/` into `Vendor/CRuby/stdlib/`, right after `install_stdlib!`, not through `INCLUDED_BUNDLED_GEMS`, since that list reads from the CRuby install's own `gems/` directory and the sqlite3 gem's source lives under `.build-cruby/src` (fetched directly from rubygems.org) instead. No patching of the gem's Ruby is needed: `lib/sqlite3.rb`'s own fallback (`require "sqlite3/#{ruby_minor}/sqlite3_native"` rescued into `require "sqlite3/sqlite3_native"`) resolves against exactly the feature name the generated `extconf.rb` registers via `create_makefile("sqlite3/sqlite3_native")`. The version-scoped path always misses (nothing registers under that name in a statically-linked build) and falls straight into the rescue branch.
 
-**Bumping either pin.** For the SQLite pin: re-derive it from the sqlite3 gem's own `dependencies.yml` (don't bump it independently of the gem), re-verify the SHA256 against sqlite.org's published SHA3-256 the same way the current pin's comment describes, update `SQLITE_VERSION_PIN`/`SQLITE_TARBALL_SHA256`/`SQLITE_TARBALL_URL` (and `SQLITE_TARBALL_PATH`/`SQLITE_SOURCE_DIR`, which embed the numeric build number), then `ruby scripts/build-cruby.rb --clean`. For the gem pin: pick the latest non-prerelease `platform: "ruby"` version from `https://rubygems.org/api/v1/versions/sqlite3.json`, take its `sha` field directly as `SQLITE3_GEM_SHA256`, update `SQLITE3_GEM_VERSION_PIN`, update `BundledGem.all`'s `version` in `RubyCuts/Gems/BundledGem.swift` to match, and re-run the same `--clean` build. `RubyRuntimeTests.bundledSQLite3GemVersionMatchesTheVMsSQLite3Version` fails loudly if the two drift.
+**Bumping either pin.** For the SQLite pin: re-derive it from the sqlite3 gem's own `dependencies.yml` (don't bump it independently of the gem), re-verify the SHA256 against sqlite.org's published SHA3-256 the same way the current pin's comment describes, update `SQLITE_VERSION_PIN`/`SQLITE_TARBALL_SHA256`/`SQLITE_TARBALL_URL` (and `SQLITE_TARBALL_PATH`/`SQLITE_SOURCE_DIR`, which embed the numeric build number), then `ruby scripts/build-cruby.rb --clean`. For the gem pin: pick a recent non-prerelease `platform: "ruby"` version (let a release that is only days old settle first) from `https://rubygems.org/api/v1/versions/sqlite3.json`, take its `sha` field directly as `SQLITE3_GEM_SHA256`, update `SQLITE3_GEM_VERSION_PIN`, update `BundledGem.all`'s `version` in `RubyCuts/Gems/BundledGem.swift` to match, and re-run the same `--clean` build. `RubyRuntimeTests.bundledSQLite3GemVersionMatchesTheVMsSQLite3Version` fails loudly if the two drift.
 
 ### CA trust store (so `net/http` over HTTPS actually verifies)
 

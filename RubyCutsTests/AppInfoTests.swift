@@ -7,14 +7,14 @@ struct AppInfoTests {
     @Test func readsVersionAndBuildFromInfoDictionary() {
         let info = AppInfo(
             infoDictionary: ["CFBundleShortVersionString": "1.2", "CFBundleVersion": "34"],
-            rubyVersion: "3.4.9"
+            rubyVersion: "3.4.13"
         )
         #expect(info.versionAndBuild == "1.2 (34)")
-        #expect(info.rubyVersion == "3.4.9")
+        #expect(info.rubyVersion == "3.4.13")
     }
 
     @Test func fallsBackToUnknownForMissingKeys() {
-        let info = AppInfo(infoDictionary: [:], rubyVersion: "3.4.9")
+        let info = AppInfo(infoDictionary: [:], rubyVersion: "3.4.13")
         #expect(info.versionAndBuild == "Unknown (Unknown)")
     }
 

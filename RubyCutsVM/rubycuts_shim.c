@@ -64,7 +64,7 @@ int rubycuts_init(const char *stdlib_path) {
 // rb_errinfo() holds a real Ruby exception object. The enum `ruby_tag_type` is
 // in CRuby's internal vm_core.h, not exposed by the public <ruby.h>, so the
 // value is pinned here. It has been stable across the entire CRuby 3.x ABI
-// (and since 1.9); this project pins CRuby 3.4.9 and updates it by hand, so a
+// (and since 1.9); this project pins CRuby 3.4.13 and updates it by hand, so a
 // bump is the place to re-check this constant.
 //
 // Why this matters: for every other nonzero state (return/break/next/redo/

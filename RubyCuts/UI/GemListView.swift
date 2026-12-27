@@ -509,7 +509,7 @@ struct GemInstallProgressSection: View {
                         info: "Makes http fun again!", downloads: 123_456_789
                     ),
                     GemSearchResult(
-                        name: "sqlite3", version: "2.9.6",
+                        name: "sqlite3", version: "2.10.2",
                         info: "Ruby bindings for the SQLite3 embedded database",
                         downloads: 987_654_321
                     ),
@@ -536,7 +536,7 @@ struct GemInstallProgressSection: View {
             GemSearchSection(
                 results: [
                     GemSearchResult(
-                        name: "sqlite3", version: "2.9.6",
+                        name: "sqlite3", version: "2.10.2",
                         info: "Ruby bindings for the SQLite3 embedded database",
                         downloads: 987_654_321
                     )

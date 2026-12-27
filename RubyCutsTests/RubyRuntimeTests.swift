@@ -185,7 +185,7 @@ extension EmbeddedRubyTests {
             // (see SQLITE_VERSION_PIN in scripts/build-cruby.rb), not whatever
             // libsqlite3 the build machine's SDK happens to ship.
             let version = try await RubyRuntime.shared.evaluate("SQLite3::SQLITE_VERSION")
-            #expect(version.hasPrefix("3.53"))
+            #expect(version.hasPrefix("3.54"))
 
             // Proves -DSQLITE_ENABLE_FTS5 survived build_sqlite! and
             // merge_static_extensions!: an FTS5 virtual table only creates
