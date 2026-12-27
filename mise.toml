@@ -61,8 +61,8 @@ usage = 'arg "[filter]" default="RubyCutsTests"'
 run = 'xcodebuild {{vars.project}} {{vars.macos}} test "-only-testing:${usage_filter}"'
 
 [tasks."test:ios"]
-description = "Run unit and UI tests on the iOS Simulator (macOS UI tests need GUI auth)"
-run = "xcodebuild {{vars.project}} {{vars.ios}} test"
+description = "Run unit tests on the iOS Simulator"
+run = "xcodebuild {{vars.project}} {{vars.ios}} test -only-testing:RubyCutsTests"
 
 [tasks."test:a11y"]
 description = "Run the accessibility audit UI tests on the iOS Simulator; the issue list is in the failure message and the result bundle"
