@@ -27,12 +27,22 @@ enum SecretsCapability {
     static func register(
         in bridge: NativeBridge, store: SecretStore = .shared, host: ScriptHost = .current
     ) {
+        register(in: bridge, host: host, read: store.read) { name, value in
+            try store.save(value, as: name)
+        }
+    }
+
+    static func register(
+        in bridge: NativeBridge, host: ScriptHost,
+        read: @escaping (String) throws -> String?,
+        write: @escaping (String, String) throws -> Void
+    ) {
         bridge.register("secrets.read") { args in
             guard args.count == 1 else {
                 throw NativeBridgeError(message: "Expected a secret name.")
             }
             do {
-                let value = try store.read(args[0])
+                let value = try read(args[0])
                 if let value { currentRun?.record(value) }
                 return value
             } catch {
@@ -48,7 +58,7 @@ enum SecretsCapability {
             }
             currentRun?.record(args[1])
             do {
-                try store.save(args[1], as: args[0])
+                try write(args[0], args[1])
                 return nil
             } catch {
                 throw NativeBridgeError(message: error.localizedDescription)

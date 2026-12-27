@@ -37,17 +37,17 @@ extension EmbeddedRubyTests {
     struct SecretsCapabilityTests {
         private let store = SecretStore(service: "RubyCutsTests.\(UUID())", synchronizable: false)
 
-        private func prepareStore() async throws {
+        private func prepareBridge() async throws {
             let runtime = RubyRuntime.shared
             // Trigger lazy registration before substituting the isolated store.
             NativeBridge.shared.register("test.prepareSecrets") { _ in nil }
             _ = try await runtime.evaluate(#"RubyCuts::Native.invoke("test.prepareSecrets")"#)
-            SecretsCapability.register(in: .shared, store: store)
         }
 
         @Test func rubyReadAndWrite() async throws {
             let runtime = RubyRuntime.shared
-            try await prepareStore()
+            try await prepareBridge()
+            SecretsCapability.register(in: .shared, store: store)
             defer {
                 SecretsCapability.register(in: .shared)
                 try? store.delete("TOKEN")
@@ -71,7 +71,8 @@ extension EmbeddedRubyTests {
 
         @Test func accessRules() async throws {
             let runtime = RubyRuntime.shared
-            try await prepareStore()
+            try await prepareBridge()
+            SecretsCapability.register(in: .shared, store: store)
             defer { SecretsCapability.register(in: .shared) }
             for expression in [
                 #"Device::Secrets["TOKEN"] = nil"#, #"Device::Secrets["TOKEN"] = 123"#,
@@ -99,11 +100,13 @@ extension EmbeddedRubyTests {
 
         @Test func consoleMasksSecretsWithoutChangingShortcutOutput() async throws {
             let runtime = RubyRuntime.shared
-            try await prepareStore()
-            defer {
-                SecretsCapability.register(in: .shared)
-                try? store.delete("TOKEN")
-            }
+            try await prepareBridge()
+            // Unsigned CI can exercise the entire Ruby bridge without a Keychain entitlement.
+            var secrets: [String: String] = [:]
+            SecretsCapability.register(
+                in: .shared, host: .app, read: { secrets[$0] },
+                write: { name, value in secrets[name] = value })
+            defer { SecretsCapability.register(in: .shared) }
             let write = await runtime.runCancellable(#"Device::Secrets["TOKEN"] = "test-token""#)
             #expect(write.result == "[REDACTED]")
             let read = #"Device::Secrets["TOKEN"]"#
