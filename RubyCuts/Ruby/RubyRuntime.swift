@@ -33,9 +33,6 @@ actor RubyRuntime {
         vmExecutor.asUnownedSerialExecutor()
     }
 
-    /// Inline Ruby can leave hooks in the shared interpreter. Only a fresh process can clear this restriction.
-    private var secretsDenial: String?
-
     private init() {}
 
     /// Evaluates `code` as Ruby and returns the result's `to_s`.
@@ -47,7 +44,7 @@ actor RubyRuntime {
     /// - Throws: `RubyError.evaluationFailed` if `code` fails to parse or raises.
     func evaluate(_ code: String) throws -> String {
         try bootIfNeeded()
-        return try SecretsCapability.$denial.withValue(secretsDenial) { try evalRaw(code) }
+        return try SecretsCapability.$currentRun.withValue(SecretRedactor()) { try evalRaw(code) }
     }
 
     /// Runs `code` as a script with `$stdout`/`$stderr` captured, returning a
@@ -110,7 +107,9 @@ actor RubyRuntime {
     func run(
         _ code: String, input: RunInput = .empty, widgetFamily: WidgetUIFamily? = nil
     ) -> RunResult {
-        run(code, input: input, widgetFamily: widgetFamily, cancellation: nil, inline: false)
+        run(
+            code, input: input, widgetFamily: widgetFamily, cancellation: nil,
+            preserveShortcutOutput: false)
     }
 
     /// The shared body of ``run(_:input:)`` and ``runCancellable(_:input:)``.
@@ -120,7 +119,7 @@ actor RubyRuntime {
     /// while its user code executes.
     private func run(
         _ code: String, input: RunInput, widgetFamily: WidgetUIFamily?,
-        cancellation: RunCancellation?, inline: Bool
+        cancellation: RunCancellation?, preserveShortcutOutput: Bool
     ) -> RunResult {
         if let cancellation, cancellation.isCancelled {
             var result = RunResult(
@@ -142,14 +141,12 @@ actor RubyRuntime {
             )
         }
 
-        // Decide on the serialized VM actor before any script setup, including calls to previously defined Ruby methods.
-        if inline {
-            secretsDenial =
-                "Run Inline Ruby disabled Device::Secrets for this session. Fully quit and reopen RubyCuts to restore access."
-        }
-        return SecretsCapability.$denial.withValue(secretsDenial) {
+        let redactor = SecretRedactor()
+        var result = SecretsCapability.$currentRun.withValue(redactor) {
             execute(code, input: input, widgetFamily: widgetFamily, cancellation: cancellation)
         }
+        redactor.redact(&result, preserveShortcutOutput: preserveShortcutOutput)
+        return result
     }
 
     private func execute(
@@ -338,13 +335,13 @@ actor RubyRuntime {
     ///   so a later run is unaffected.
     nonisolated func runCancellable(
         _ code: String, input: RunInput = .empty, widgetFamily: WidgetUIFamily? = nil,
-        inline: Bool = false
+        preserveShortcutOutput: Bool = false
     ) async -> RunResult {
         let cancellation = RunCancellation()
         return await withTaskCancellationHandler {
             await run(
                 code, input: input, widgetFamily: widgetFamily, cancellation: cancellation,
-                inline: inline)
+                preserveShortcutOutput: preserveShortcutOutput)
         } onCancel: {
             cancellation.cancel()
         }

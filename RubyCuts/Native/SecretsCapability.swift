@@ -1,10 +1,9 @@
 import Foundation
+import Synchronization
 
-/// Exposes named Keychain reads and writes to Ruby. The native trampoline checks the current run's permission.
+/// Exposes named Keychain reads and writes to Ruby on the VM thread.
 enum SecretsCapability {
-    /// Deny calls without an authorized VM task, including calls on unrelated Ruby threads.
-    @TaskLocal nonisolated static var denial: String? =
-        "Device::Secrets is unavailable here. Use the main Ruby thread of a trusted script."
+    @TaskLocal nonisolated static var currentRun: SecretRedactor?
 
     /// Validate arguments before JSON serialization so errors never include a supplied value.
     nonisolated static let preludeSource = """
@@ -33,7 +32,9 @@ enum SecretsCapability {
                 throw NativeBridgeError(message: "Expected a secret name.")
             }
             do {
-                return try store.read(args[0])
+                let value = try store.read(args[0])
+                if let value { currentRun?.record(value) }
+                return value
             } catch {
                 throw NativeBridgeError(message: error.localizedDescription)
             }
@@ -45,6 +46,7 @@ enum SecretsCapability {
             guard args.count == 2 else {
                 throw NativeBridgeError(message: "Expected a secret name and value.")
             }
+            currentRun?.record(args[1])
             do {
                 try store.save(args[1], as: args[0])
                 return nil
@@ -52,5 +54,29 @@ enum SecretsCapability {
                 throw NativeBridgeError(message: error.localizedDescription)
             }
         }
+    }
+}
+
+/// Tracks only values used during one run. The bridge records them on the main queue and the VM thread filters the completed output.
+nonisolated final class SecretRedactor: Sendable {
+    private let values = Mutex<Set<String>>([])
+
+    func record(_ value: String) {
+        guard !value.isEmpty else { return }
+        values.withLock { _ = $0.insert(value) }
+    }
+
+    func redact(_ result: inout RunResult, preserveShortcutOutput: Bool) {
+        let secrets = values.withLock { $0.sorted { $0.utf8.count > $1.utf8.count } }
+        guard !secrets.isEmpty else { return }
+        func masked(_ text: String) -> String {
+            secrets.reduce(text) { $0.replacingOccurrences(of: $1, with: "[REDACTED]") }
+        }
+        // Successful STDOUT is the data passed to the next Shortcut action.
+        if !preserveShortcutOutput { result.stdout = masked(result.stdout) }
+        result.stderr = masked(result.stderr)
+        result.result = masked(result.result)
+        result.errorMessage = result.errorMessage.map(masked)
+        result.backtrace = result.backtrace.map(masked)
     }
 }

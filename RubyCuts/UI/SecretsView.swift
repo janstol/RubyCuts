@@ -44,7 +44,7 @@ struct SecretsView: View {
                 Text(editing == nil ? "New Secret" : "Replace Secret")
             } footer: {
                 Text(
-                    "Secrets sync through iCloud Keychain when enabled. Saved scripts can read and replace secrets. Widgets can only read them. Running inline Ruby disables script access in the app until you quit and reopen RubyCuts. Only run trusted code."
+                    "Only run scripts, gems and Shortcuts you trust. They can read and replace any secret, including from inline Ruby. Widgets can only read secrets. Secrets sync through iCloud Keychain when enabled."
                 )
             }
             Section("Saved Secrets") {

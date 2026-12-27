@@ -95,24 +95,27 @@ extension EmbeddedRubyTests {
                 end
                 """#)
             #expect(invalid == "false")
+        }
 
-            // Keep this test last in the serialized suite. The shared VM intentionally has no way to restore access.
-            let inline = await runtime.runCancellable("raise 'inline failed'", inline: true)
-            #expect(inline.errorMessage?.contains("inline failed") == true)
-            let read = #"Device::Secrets["TOKEN"]"#
-            let subsequent = await runtime.runCancellable(read)
-            #expect(subsequent.errorMessage?.contains("quit and reopen") == true)
-            let console = await runtime.run(#"Device::Secrets["TOKEN"] = "changed""#)
-            #expect(console.errorMessage?.contains("quit and reopen") == true)
-            await #expect(throws: RubyError.self) { try await runtime.evaluate(read) }
-            for expression in [
-                #"Device::Secrets["TOKEN"]"#, #"Device::Secrets["TOKEN"] = "changed""#,
-                #"RubyCuts::Native.invoke("secrets.read", "TOKEN")"#,
-                #"RubyCuts::Native.invoke("secrets.write", "TOKEN", "changed")"#,
-            ] {
-                let denied = await runtime.runCancellable(expression, inline: true)
-                #expect(denied.errorMessage?.contains("Run Inline Ruby") == true)
+        @Test func consoleMasksSecretsWithoutChangingShortcutOutput() async throws {
+            let runtime = RubyRuntime.shared
+            try await prepareStore()
+            defer {
+                SecretsCapability.register(in: .shared)
+                try? store.delete("TOKEN")
             }
+            let write = await runtime.runCancellable(#"Device::Secrets["TOKEN"] = "test-token""#)
+            #expect(write.result == "[REDACTED]")
+            let read = #"Device::Secrets["TOKEN"]"#
+            let console = await runtime.run("puts \(read); warn \(read); \(read)")
+            #expect(console.stdout == "[REDACTED]\n")
+            #expect(console.stderr == "[REDACTED]\n")
+            #expect(console.result == "[REDACTED]")
+            let failure = await runtime.run("raise \(read)")
+            #expect(failure.errorMessage?.contains("[REDACTED]") == true)
+            #expect(try await runToOutput("puts \(read)") == "test-token\n")
+            let unrelated = await runtime.run(#""test-token""#)
+            #expect(unrelated.result == "test-token")
         }
     }
 }

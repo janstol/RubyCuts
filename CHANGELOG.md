@@ -4,11 +4,8 @@
 
 ### Added
 
-- Store secrets in Keychain through Settings → Secrets or `Device::Secrets`. Saved scripts can read and replace values by name. Widgets can only read them. Secrets sync across devices when iCloud Keychain is enabled.
-
-### Changed
-
-- The Run Inline Ruby action now asks for confirmation every time. After you run inline code, scripts in the app lose access to secrets until you fully quit and reopen RubyCuts.
+- Store secrets in Keychain through Settings → Secrets or `Device::Secrets`. Saved scripts and inline Ruby in Shortcuts can read and replace values by name. Widgets can only read them. Secrets sync across devices when iCloud Keychain is enabled.
+- The console and Copy All mask matching secret values read or written during the run.
 
 ### Fixed
 

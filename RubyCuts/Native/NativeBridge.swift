@@ -196,17 +196,21 @@ nonisolated func rubycutsNativeTrampoline(
     let name = String(cString: namePointer)
     let argsJSON = String(cString: argsJSONPointer)
 
-    // Capture the active VM task's permission before crossing to the main queue.
-    if name.hasPrefix("secrets."), let denial = SecretsCapability.denial {
-        errorOut?.pointee = strdup(denial)
+    // DispatchQueue.main.sync does not propagate the VM task's local values.
+    let run = SecretsCapability.currentRun
+    if name.hasPrefix("secrets."), run == nil {
+        errorOut?.pointee = strdup("Use Device::Secrets on the main Ruby thread.")
         return nil
     }
 
-    // Only Sendable values (String) cross into the @MainActor closure.
     // `errorOut` stays out here, since UnsafeMutablePointer isn't Sendable and
     // there's no need to touch it from inside anyway.
     func dispatchOnMain() -> Result<String, NativeBridgeError> {
-        MainActor.assumeIsolated { NativeBridge.shared.dispatch(name: name, argsJSON: argsJSON) }
+        SecretsCapability.$currentRun.withValue(run) {
+            MainActor.assumeIsolated {
+                NativeBridge.shared.dispatch(name: name, argsJSON: argsJSON)
+            }
+        }
     }
     let outcome =
         Thread.isMainThread

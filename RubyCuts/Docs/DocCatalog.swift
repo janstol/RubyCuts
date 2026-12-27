@@ -45,7 +45,7 @@ nonisolated enum DocCatalog {
             DocMember(
                 signature: "Run Inline Ruby",
                 explanation:
-                    "Asks for confirmation each time before running code from the Shortcut. Use Run Ruby Script with a trusted saved script for unattended automation."
+                    "Runs code directly from the Shortcut. Both actions can read and replace your secrets. Only run Shortcuts you trust."
             ),
             DocMember(
                 signature: "Run Ruby Script",
@@ -339,9 +339,8 @@ nonisolated enum DocCatalog {
                 verification: .compilesOnly)
         ],
         notes: [
-            "Saved scripts can read and replace secrets, including through Run Ruby Script in Shortcuts. Widgets can only read secrets.",
-            "Run Inline Ruby disables Device::Secrets in the app until you fully quit and reopen RubyCuts, even if the inline script fails. Widgets run separately.",
-            "Only run trusted Shortcuts, scripts and gems. Inline code can change saved files, and those changes survive a restart.",
+            "Only run scripts, gems and Shortcuts you trust. Both saved scripts and inline Ruby can read and replace any secret by name. Widgets can only read secrets.",
+            "The console and Copy All mask matching secret values read or written during the run. Partial or transformed values can still appear. Shortcuts receive the original STDOUT.",
             "Use Device::Secrets on the main Ruby thread. Background Ruby threads cannot access it.",
             "Delete secrets in Settings. Assigning nil or passing a non-string name or value raises TypeError.",
             "Keychain errors raise RubyCuts::NativeError. After restarting your device, unlock it once before running scripts that need secrets.",

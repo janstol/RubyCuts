@@ -116,9 +116,10 @@ nonisolated private func combinedMessage(_ result: RunResult) -> String {
 /// through the existing ``output(from:)`` contract: no change to that
 /// function, and `IntentOutputTests` is unaffected.
 func runToOutput(
-    _ source: String, input: RunInput = .empty, inline: Bool = false
+    _ source: String, input: RunInput = .empty
 ) async throws -> String {
-    let result = await RubyRuntime.shared.runCancellable(source, input: input, inline: inline)
+    let result = await RubyRuntime.shared.runCancellable(
+        source, input: input, preserveShortcutOutput: true)
     return try output(from: result).get()
 }
 
@@ -157,7 +158,7 @@ struct RunInlineRubyIntent: AppIntent {
 
     @Parameter(
         title: "Environment",
-        description: "One KEY=value per line. Example: TOKEN=secret sets ENV[\"TOKEN\"].",
+        description: "One KEY=value per line. Example: LANGUAGE=en sets ENV[\"LANGUAGE\"].",
         default: "",
         inputOptions: String.IntentInputOptions(
             capitalizationType: .none,
@@ -189,19 +190,14 @@ struct RunInlineRubyIntent: AppIntent {
 
     static var description: IntentDescription? {
         IntentDescription(
-            "Asks before each run. Running inline code disables script access to secrets in the app until you quit and reopen RubyCuts."
+            "Runs Ruby code from this Shortcut. Only run trusted code. It can read and replace your RubyCuts secrets."
         )
     }
 
     @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<String> {
-        // The system can speak this prompt. Keep source and input values out of it.
-        try await requestConfirmation(
-            dialog:
-                "Run inline Ruby? This code can change saved scripts and send data over the network. Only continue if you trust this Shortcut. Script access to secrets in the app will stop until you quit and reopen RubyCuts."
-        )
         let input = RunInput(argv: argv, stdin: stdin, env: parseEnv(env))
-        return .result(value: try await runToOutput(code, input: input, inline: true))
+        return .result(value: try await runToOutput(code, input: input))
     }
 }
 
@@ -246,7 +242,7 @@ struct RunRubyScriptIntent: AppIntent {
 
     @Parameter(
         title: "Environment",
-        description: "One KEY=value per line. Example: TOKEN=secret sets ENV[\"TOKEN\"].",
+        description: "One KEY=value per line. Example: LANGUAGE=en sets ENV[\"LANGUAGE\"].",
         default: "",
         inputOptions: String.IntentInputOptions(
             capitalizationType: .none,
