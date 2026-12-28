@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import WidgetKit
 
 /// Where the gems pane's install flow currently stands.
 enum GemInstallState: Equatable {
@@ -80,9 +81,10 @@ final class GemLibrary {
     /// test's stub API backs both resolution and search.
     private let installer: GemInstaller
 
-    init(store: GemStore = .installedGems, installer: GemInstaller = GemInstaller()) {
+    /// `installer` defaults to one that installs into `store`, so a library on a temporary store can't touch the user's gems.
+    init(store: GemStore = .installedGems, installer: GemInstaller? = nil) {
         self.store = store
-        self.installer = installer
+        self.installer = installer ?? GemInstaller(store: store)
     }
 
     /// Re-reads the store and updates ``gems``. Sets ``errorMessage`` on
@@ -228,7 +230,11 @@ final class GemLibrary {
     func confirmInstall() async {
         guard case .readyToInstall(let plan, let requested) = installState else { return }
         errorMessage = nil
-        defer { installState = .idle }
+        defer {
+            installState = .idle
+            // Widget scripts load the same gems. Also after a failure, which can still leave part of the plan installed.
+            WidgetCenter.shared.reloadAllTimelines()
+        }
 
         do {
             _ = try await installer.install(plan: plan, requested: requested) { phase in
@@ -291,6 +297,8 @@ final class GemLibrary {
     /// ``errorMessage``, matching ``ScriptLibrary/delete(_:)``.
     func delete(_ gem: InstalledGem, alongWith others: [InstalledGem] = []) {
         errorMessage = nil
+        // Even if a deletion fails, an earlier one may have succeeded.
+        defer { WidgetCenter.shared.reloadAllTimelines() }
         do {
             for target in [gem] + others {
                 try store.delete(target)

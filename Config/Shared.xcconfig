@@ -22,6 +22,9 @@ SWIFT_ACTIVE_COMPILATION_CONDITIONS = $(inherited) RUBYCUTS_GEMS
 // The app's bundle identifier. The widget extension's is derived from it ($(APP_BUNDLE_IDENTIFIER).Widget), because an extension's identifier has to start with its app's. Override this one, not PRODUCT_BUNDLE_IDENTIFIER, to build a differently identified copy (see the install:device task in mise.toml); a command-line PRODUCT_BUNDLE_IDENTIFIER would give the extension the app's identifier too.
 APP_BUNDLE_IDENTIFIER = dev.stol.RubyCuts
 SECRETS_ACCESS_GROUP = $(AppIdentifierPrefix)$(APP_BUNDLE_IDENTIFIER).secrets
+// The App Group whose container holds installed gems, shared by the app and the widget extension. Derived from the identifier so a differently identified copy gets its own gems.
+APP_GROUP = group.$(APP_BUNDLE_IDENTIFIER)
+REGISTER_APP_GROUPS = YES
 
 // The version, shared by the app and the widget extension (App Store Connect flags an extension whose version differs from its app's) and by the iOS and macOS builds. Change it here, not in Xcode's General tab: that writes a per-target setting that would override this one.
 MARKETING_VERSION = 1.2.0

@@ -1,4 +1,5 @@
 import SwiftUI
+import WidgetKit
 
 @main
 struct RubyCutsApp: App {
@@ -17,6 +18,13 @@ struct RubyCutsApp: App {
     #else
         @State private var library = ScriptLibrary()
     #endif
+
+    init() {
+        // Moves gems from before the shared App Group store into it. Done at launch so widgets can load them even if the user never runs a script or opens the gem settings. A widget refreshed between the update and this launch couldn't load them yet, so ask for another refresh.
+        if GemStore.didMigrateGems {
+            WidgetCenter.shared.reloadAllTimelines()
+        }
+    }
 
     var body: some Scene {
         WindowGroup {

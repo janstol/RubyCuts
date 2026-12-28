@@ -94,6 +94,47 @@ struct GemLibraryTests {
         #expect(try store.list().isEmpty)
     }
 
+    @Test func aGemTheMigrationCouldNotMoveIsListedAndCountsAsAnInstalledDependency() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appending(component: "RubyCutsTests-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let old = GemStore(directoryURL: root.appending(component: "private"))
+        for (name, version) in [("csv", "3.3.0"), ("mini_mime", "1.1.5")] {
+            try FileManager.default.createDirectory(
+                at: old.destinationURL(name: name, version: version).appending(component: "lib"),
+                withIntermediateDirectories: true)
+        }
+        // A partial migration: csv is already in the shared store, mini_mime can't be moved.
+        let store = GemStore(
+            directoryURL: root.appending(component: "shared"), oldDirectoryURL: old.directoryURL)
+        try store.ensureDirectory()
+        try FileManager.default.moveItem(
+            at: old.destinationURL(name: "csv", version: "3.3.0"),
+            to: store.destinationURL(name: "csv", version: "3.3.0"))
+        let oldPath = old.directoryURL.path
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: oldPath)
+        defer {
+            try? FileManager.default.setAttributes(
+                [.posixPermissions: 0o755], ofItemAtPath: oldPath)
+        }
+        #expect(!store.migrate())
+        let library = GemLibrary(
+            store: store,
+            installer: GemInstaller(
+                api: StubRubyGemsAPI(catalog: Self.httpartyCatalog), store: store))
+
+        library.refresh()
+        await library.prepareInstall(name: "httparty", requirement: "")
+
+        #expect(library.gems.map(\.name) == ["csv", "mini_mime"])
+        #expect(library.isAvailable("mini_mime"))
+        guard case .readyToInstall(let plan, _) = library.installState else {
+            Issue.record("expected .readyToInstall, got \(library.installState)")
+            return
+        }
+        #expect(Set(plan.map(\.name)) == ["httparty", "multi_xml"])
+    }
+
     @Test func prepareInstallFailureSetsErrorMessageAndReturnsToIdle() async throws {
         // Guards the resolve-path clobber this pair used to cover under
         // `install(name:requirement:)`: a failure must set `errorMessage`

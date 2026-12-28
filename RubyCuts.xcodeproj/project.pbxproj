@@ -93,6 +93,7 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Gems/GemMetadata.swift,
+				"Gems/GemStore+Location.swift",
 				Gems/GemStore.swift,
 				Gems/InstalledGem.swift,
 				Intents/ScriptEntity.swift,

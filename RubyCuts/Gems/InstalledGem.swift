@@ -1,6 +1,6 @@
 import Foundation
 
-/// A gem installed into the app's sandbox, a thin wrapper around its
+/// A gem installed into a ``GemStore``, a thin wrapper around its
 /// install directory, with no cached metadata, mirroring ``Script``'s
 /// "thin wrapper, no cached state" shape.
 ///
@@ -13,7 +13,7 @@ import Foundation
 /// member is `nonisolated` and usable from any context, including the
 /// nonisolated test target.
 struct InstalledGem: Identifiable, Hashable, Sendable {
-    /// The gem's install directory: `Application Support/Gems/<name>-<version>/`.
+    /// The gem's install directory: `<name>-<version>/` inside its ``GemStore``.
     nonisolated let directoryURL: URL
 
     /// Stable identity follows the directory, like ``Script``'s URL identity.
