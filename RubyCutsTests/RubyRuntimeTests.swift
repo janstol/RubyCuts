@@ -262,17 +262,97 @@ extension EmbeddedRubyTests {
             // The test that would have caught a dev-machine-only pass: without this, macOS
             // could keep working via stale .build-cruby paths seeded by ruby_init_loadpath()
             // while the same code silently ships broken on device. Widened for gems:
-            // `installGemPaths()` now appends every installed gem's `lib/` dir after
+            // `installGemPaths()` appends every installed gem's `lib/` dir after
             // stdlib, so the old "exactly one entry" assertion no longer holds. What
             // must still hold is that stdlib leads (`configureTLS()` depends on that
-            // for locating `cacert.pem`) and every other entry sits under the gems root.
+            // for locating `cacert.pem`) and every other entry sits under a folder the gem
+            // store uses: the shared one, or the old one for gems that couldn't be moved.
             let firstEntry = try await RubyRuntime.shared.evaluate("$LOAD_PATH.first")
             #expect(firstEntry.hasSuffix("/stdlib"))
 
-            let gemsRoot = GemStore.installedGems.directoryURL.path
-            let remainingCode = "$LOAD_PATH.drop(1).all? { |p| p.start_with?(\"\(gemsRoot)\") }"
+            let store = GemStore.installedGems
+            let gemsRoots = [store.directoryURL, store.oldDirectoryURL].compactMap { $0 }
+                .map { "\"\($0.path)/\"" }.joined(separator: ", ")
+            let remainingCode = "$LOAD_PATH.drop(1).all? { |p| p.start_with?(\(gemsRoots)) }"
             let remainingUnderGemsRoot = try await RubyRuntime.shared.evaluate(remainingCode)
             #expect(remainingUnderGemsRoot == "true")
+        }
+
+        @Test func loadPathFollowsGemsInstalledAndDeletedBetweenRuns() async throws {
+            let root = FileManager.default.temporaryDirectory
+                .appending(component: "RubyCutsTests-\(UUID().uuidString)")
+            defer { try? FileManager.default.removeItem(at: root) }
+            let old = GemStore(directoryURL: root.appending(component: "private"))
+            let store = GemStore(
+                directoryURL: root.appending(component: "shared"),
+                oldDirectoryURL: old.directoryURL)
+            for (gemStore, name) in [(store, "rc_first"), (old, "rc_left_behind")] {
+                try FileManager.default.createDirectory(
+                    at: gemStore.destinationURL(name: name, version: "1.0").appending(
+                        component: "lib"), withIntermediateDirectories: true)
+            }
+            // The gem folders on $LOAD_PATH that belong to this test, in order.
+            let listed =
+                "$LOAD_PATH.map(&:to_s).select { |p| p.include?('\(root.lastPathComponent)') }"
+                + ".map { |p| File.basename(File.dirname(p)) }.join(' ')"
+            let before = try await RubyRuntime.shared.evaluate("$LOAD_PATH.size")
+
+            await RubyRuntime.shared.syncGemPaths(with: store)
+            await RubyRuntime.shared.syncGemPaths(with: store)
+            #expect(
+                try await RubyRuntime.shared.evaluate(listed) == "rc_first-1.0 rc_left_behind-1.0")
+
+            let second = store.destinationURL(name: "rc_second", version: "1.0")
+            try FileManager.default.createDirectory(
+                at: second.appending(component: "lib"), withIntermediateDirectories: true)
+            try "RC_SECOND = Module.new".write(
+                to: second.appending(path: "lib/rc_second.rb"), atomically: true, encoding: .utf8)
+            try FileManager.default.removeItem(
+                at: store.destinationURL(name: "rc_first", version: "1.0"))
+            await RubyRuntime.shared.syncGemPaths(with: store)
+            #expect(
+                try await RubyRuntime.shared.evaluate(listed) == "rc_left_behind-1.0 rc_second-1.0")
+            #expect(try await RubyRuntime.shared.evaluate("require 'rc_second'") == "true")
+            let firstEntry = try await RubyRuntime.shared.evaluate("$LOAD_PATH.first")
+            #expect(firstEntry.hasSuffix("/stdlib"))
+
+            for gemStore in [store, old] {
+                try FileManager.default.removeItem(at: gemStore.directoryURL)
+            }
+            await RubyRuntime.shared.syncGemPaths(with: store)
+            #expect(try await RubyRuntime.shared.evaluate("$LOAD_PATH.size") == before)
+        }
+
+        @Test func pathsAGemAddsForItselfLastUntilTheGemIsDeleted() async throws {
+            let root = FileManager.default.temporaryDirectory
+                .appending(component: "RubyCutsTests-\(UUID().uuidString)")
+            defer { try? FileManager.default.removeItem(at: root) }
+            let store = GemStore(directoryURL: root.appending(component: "shared"))
+            let gem = InstalledGem(
+                directoryURL: store.destinationURL(name: "rc_extras", version: "1.0"))
+            let extras = gem.libURL.appending(component: "extras")
+            try FileManager.default.createDirectory(at: extras, withIntermediateDirectories: true)
+            try "$LOAD_PATH << File.join(File.dirname(__FILE__), 'extras')".write(
+                to: gem.libURL.appending(component: "rc_extras.rb"), atomically: true,
+                encoding: .utf8)
+            try "RC_LATE = Module.new".write(
+                to: extras.appending(component: "rc_late.rb"), atomically: true, encoding: .utf8)
+            let ownPaths =
+                "$LOAD_PATH.count { |p| p.to_s.include?('\(root.lastPathComponent)') }"
+
+            // syncGemPaths needs a booted VM, which no earlier test provides when this one runs alone.
+            _ = try await RubyRuntime.shared.evaluate("nil")
+            await RubyRuntime.shared.syncGemPaths(with: store)
+            #expect(try await RubyRuntime.shared.evaluate("require 'rc_extras'") == "true")
+            // The next run. The gem is already loaded, so requiring it again wouldn't add its path back.
+            await RubyRuntime.shared.syncGemPaths(with: store)
+            #expect(try await RubyRuntime.shared.evaluate(ownPaths) == "2")
+            let late = await RubyRuntime.shared.run("require 'rc_extras'; require 'rc_late'")
+            #expect(late.errorMessage == nil)
+
+            try store.delete(gem)
+            await RubyRuntime.shared.syncGemPaths(with: store)
+            #expect(try await RubyRuntime.shared.evaluate(ownPaths) == "0")
         }
 
         @Test func reportsEncodingDatabaseIsLoaded() async throws {

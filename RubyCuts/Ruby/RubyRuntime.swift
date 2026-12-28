@@ -500,20 +500,38 @@ actor RubyRuntime {
         }
     }
 
-    /// Appends every installed gem's `lib/` directory to `$LOAD_PATH`, so a
-    /// gem installed in a previous run is requireable from a fresh boot.
-    /// `GemInstaller` calls ``appendLoadPath(_:)`` directly right after a
-    /// successful install, so a gem is requireable without restarting the
-    /// app. This is only the boot-time half of that contract.
+    /// Brings `$LOAD_PATH` in line with the installed gems. ``bootIfNeeded()`` calls it before every evaluation, so a widget process that outlives several refreshes sees gems the app installed or deleted in the meantime.
     ///
     /// Best-effort and non-fatal, matching the rest of boot: a corrupt or
     /// unreadable gem store just means gems degrade, not that Ruby itself
     /// fails to boot.
     private func installGemPaths() {
-        guard let gems = try? GemStore.installedGems.list() else { return }
-        for gem in gems {
-            appendLoadPath(gem.libURL)
-        }
+        syncGemPaths(with: .installedGems)
+    }
+
+    /// Appends the `lib/` directory of every gem in `store` to `$LOAD_PATH`, and drops entries under its folders whose gem is gone. Everything else keeps its place, including other folders of an installed gem that it added itself, so stdlib stays first; see ``appendLoadPath(_:)`` for why that matters.
+    ///
+    /// Code already loaded from a deleted gem stays loaded for the life of the process. If the store can't be read, `$LOAD_PATH` is left as it is.
+    func syncGemPaths(with store: GemStore) {
+        guard let gems = try? store.list() else { return }
+        let roots = [store.directoryURL, store.oldDirectoryURL].compactMap { $0 }
+            .map { "\"\(Self.base64($0.path + "/"))\"" }
+        let gemFolders = gems.map { "\"\(Self.base64($0.directoryURL.path + "/"))\"" }
+        let paths = gems.map { "\"\(Self.base64($0.libURL.path))\"" }
+        let code = """
+            require 'base64'
+            ->(roots, gem_folders, paths) {
+              $LOAD_PATH.reject! do |entry|
+                folder = entry.to_s.b + "/"
+                folder.start_with?(*roots) && !folder.start_with?(*gem_folders)
+              end
+              paths.each { |path| $LOAD_PATH << path unless $LOAD_PATH.any? { |entry| entry.to_s.b == path } }
+            }.call(
+              [\(roots.joined(separator: ", "))].map { |s| Base64.decode64(s) },
+              [\(gemFolders.joined(separator: ", "))].map { |s| Base64.decode64(s) },
+              [\(paths.joined(separator: ", "))].map { |s| Base64.decode64(s) })
+            """
+        _ = try? evalRaw(code)
     }
 
     /// Appends `directory` to `$LOAD_PATH` if it isn't already there.
