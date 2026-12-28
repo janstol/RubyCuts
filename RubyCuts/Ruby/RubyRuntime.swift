@@ -511,6 +511,8 @@ actor RubyRuntime {
 
     /// Appends the `lib/` directory of every gem in `store` to `$LOAD_PATH`, and drops entries under its folders whose gem is gone. Everything else keeps its place, including other folders of an installed gem that it added itself, so stdlib stays first; see ``appendLoadPath(_:)`` for why that matters.
     ///
+    /// Folders are compared both as the store spells them and with symlinks resolved (`/var` is one, to `/private/var`), because a gem that adds a path relative to its own file gets the resolved form.
+    ///
     /// Code already loaded from a deleted gem stays loaded for the life of the process. If the store can't be read, `$LOAD_PATH` is left as it is.
     func syncGemPaths(with store: GemStore) {
         guard let gems = try? store.list() else { return }
@@ -521,6 +523,9 @@ actor RubyRuntime {
         let code = """
             require 'base64'
             ->(roots, gem_folders, paths) {
+              with_resolved = ->(folders) { folders + folders.filter_map { |f| File.realpath(f).b + "/" rescue nil } }
+              roots = with_resolved.(roots)
+              gem_folders = with_resolved.(gem_folders)
               $LOAD_PATH.reject! do |entry|
                 folder = entry.to_s.b + "/"
                 folder.start_with?(*roots) && !folder.start_with?(*gem_folders)

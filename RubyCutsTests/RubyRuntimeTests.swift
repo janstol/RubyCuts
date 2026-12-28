@@ -327,7 +327,12 @@ extension EmbeddedRubyTests {
             let root = FileManager.default.temporaryDirectory
                 .appending(component: "RubyCutsTests-\(UUID().uuidString)")
             defer { try? FileManager.default.removeItem(at: root) }
-            let store = GemStore(directoryURL: root.appending(component: "shared"))
+            // Behind a symlink, like everything under /var: Ruby reports the resolved path to the gem's own code, so the path it adds is spelled differently from the store's.
+            let real = root.appending(component: "real")
+            let link = root.appending(component: "link")
+            try FileManager.default.createDirectory(at: real, withIntermediateDirectories: true)
+            try FileManager.default.createSymbolicLink(at: link, withDestinationURL: real)
+            let store = GemStore(directoryURL: link.appending(component: "shared"))
             let gem = InstalledGem(
                 directoryURL: store.destinationURL(name: "rc_extras", version: "1.0"))
             let extras = gem.libURL.appending(component: "extras")
