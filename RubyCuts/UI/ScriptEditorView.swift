@@ -636,9 +636,11 @@ struct ScriptEditorView: View {
     private func run() {
         let runSource = sourceText
         isRunning = true
+        // The previous output stays visible until this run ends, but its secrets must not.
+        runResult?.unmasked = nil
         runTask = Task {
             var result = await RubyRuntime.shared.runCancellable(
-                runSource, widgetFamily: widgetFamily)
+                runSource, widgetFamily: widgetFamily, keepsUnmasked: true)
             #if DEBUG
                 ScreenshotFixture.pinClock(of: &result)
             #endif

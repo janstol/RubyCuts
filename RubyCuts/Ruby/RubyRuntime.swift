@@ -109,7 +109,7 @@ actor RubyRuntime {
     ) -> RunResult {
         run(
             code, input: input, widgetFamily: widgetFamily, cancellation: nil,
-            preserveShortcutOutput: false)
+            preserveShortcutOutput: false, keepsUnmasked: false)
     }
 
     /// The shared body of ``run(_:input:)`` and ``runCancellable(_:input:)``.
@@ -119,7 +119,7 @@ actor RubyRuntime {
     /// while its user code executes.
     private func run(
         _ code: String, input: RunInput, widgetFamily: WidgetUIFamily?,
-        cancellation: RunCancellation?, preserveShortcutOutput: Bool
+        cancellation: RunCancellation?, preserveShortcutOutput: Bool, keepsUnmasked: Bool
     ) -> RunResult {
         if let cancellation, cancellation.isCancelled {
             var result = RunResult(
@@ -145,7 +145,8 @@ actor RubyRuntime {
         var result = SecretsCapability.$currentRun.withValue(redactor) {
             execute(code, input: input, widgetFamily: widgetFamily, cancellation: cancellation)
         }
-        redactor.redact(&result, preserveShortcutOutput: preserveShortcutOutput)
+        redactor.redact(
+            &result, preserveShortcutOutput: preserveShortcutOutput, keepsUnmasked: keepsUnmasked)
         return result
     }
 
@@ -333,15 +334,17 @@ actor RubyRuntime {
     ///   (between Ruby statements, not mid-syscall), not a kill switch.
     /// - Cancelled after it finished: nothing reads that run's flag any more,
     ///   so a later run is unaffected.
+    ///
+    /// `keepsUnmasked` keeps the output from before secrets were masked in ``RunResult/unmasked``. Only the console, which can show it on request, should pass `true`.
     nonisolated func runCancellable(
         _ code: String, input: RunInput = .empty, widgetFamily: WidgetUIFamily? = nil,
-        preserveShortcutOutput: Bool = false
+        preserveShortcutOutput: Bool = false, keepsUnmasked: Bool = false
     ) async -> RunResult {
         let cancellation = RunCancellation()
         return await withTaskCancellationHandler {
             await run(
                 code, input: input, widgetFamily: widgetFamily, cancellation: cancellation,
-                preserveShortcutOutput: preserveShortcutOutput)
+                preserveShortcutOutput: preserveShortcutOutput, keepsUnmasked: keepsUnmasked)
         } onCancel: {
             cancellation.cancel()
         }

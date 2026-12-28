@@ -27,6 +27,11 @@ struct SecretsView: View {
                     #endif
                     .disabled(editing != nil)
                 SecureField("New value", text: $value)
+                if Self.showsShortValueHint(for: value) {
+                    Text("Short values also mask matching text elsewhere in the console.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
                 HStack {
                     Button(editing == nil ? "Add Secret" : "Replace Value") {
                         let key = name
@@ -98,6 +103,11 @@ struct SecretsView: View {
         } message: {
             Text(failure ?? "")
         }
+    }
+
+    /// Whether `value` is short enough that masking it is likely to hide unrelated console text too.
+    static func showsShortValueHint(for value: String) -> Bool {
+        !value.isEmpty && value.count < 6
     }
 
     private func reset() {

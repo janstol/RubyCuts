@@ -70,4 +70,45 @@ nonisolated struct RunResult: Sendable {
 
     /// Whether the script read `WidgetUI.family`, meaning its layout was drawn for one size and should be built again, not just redrawn, for another.
     var readWidgetFamily: Bool = false
+
+    /// The output before secrets were masked, or `nil` if nothing was masked or the caller didn't ask to keep it. Only the console asks. In memory only: never write it to disk or a log.
+    var unmasked: UnmaskedOutput?
+
+    /// This result with its secrets readable, or unchanged when ``unmasked`` is `nil`.
+    var revealingSecrets: RunResult {
+        guard let unmasked else { return self }
+        var revealed = self
+        revealed.stdout = unmasked.stdout
+        revealed.stderr = unmasked.stderr
+        revealed.result = unmasked.result
+        revealed.errorMessage = unmasked.errorMessage
+        revealed.backtrace = unmasked.backtrace
+        return revealed
+    }
+}
+
+/// The original text of a run whose ``RunResult`` had secrets masked. Its description and mirror are empty of content, so printing or dumping a result doesn't reveal the secrets.
+nonisolated struct UnmaskedOutput: Sendable, CustomStringConvertible, CustomDebugStringConvertible,
+    CustomReflectable
+{
+    /// Tells one run's output from another's, so revealing one run never carries over to the next.
+    let id = UUID()
+    let stdout: String
+    let stderr: String
+    let result: String
+    let errorMessage: String?
+    let backtrace: [String]
+
+    /// Copies the text of `original`, taken before masking.
+    init(_ original: RunResult) {
+        stdout = original.stdout
+        stderr = original.stderr
+        result = original.result
+        errorMessage = original.errorMessage
+        backtrace = original.backtrace
+    }
+
+    var description: String { "UnmaskedOutput(hidden)" }
+    var debugDescription: String { description }
+    var customMirror: Mirror { Mirror(self, children: [:]) }
 }

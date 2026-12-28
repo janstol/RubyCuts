@@ -29,6 +29,81 @@ struct SecretStoreTests {
         #expect(try store.read("TOKEN") == nil)
     }
 
+    @MainActor
+    @Test(arguments: [("", false), ("12345", true), ("123456", false)])
+    func shortValueHint(value: String, isShown: Bool) {
+        #expect(SecretsView.showsShortValueHint(for: value) == isShown)
+    }
+}
+
+/// Pure-value tests for keeping the output from before masking: no VM, no Keychain.
+@MainActor
+struct UnmaskedOutputTests {
+    private let secret = "test-token"
+
+    private func redacted(
+        _ original: RunResult, preserveShortcutOutput: Bool = false, keepsUnmasked: Bool = true
+    ) -> RunResult {
+        var result = original
+        let redactor = SecretRedactor()
+        redactor.record(secret)
+        redactor.redact(
+            &result, preserveShortcutOutput: preserveShortcutOutput, keepsUnmasked: keepsUnmasked)
+        return result
+    }
+
+    private var failed: RunResult {
+        RunResult(
+            stdout: "out \(secret)\n", stderr: "err \(secret)\n", result: "value \(secret)",
+            errorMessage: "bad \(secret)", backtrace: ["script:1:in '\(secret)'"])
+    }
+
+    @Test func keepsEveryMaskedField() throws {
+        let result = redacted(failed)
+        #expect(result.stdout == "out [REDACTED]\n")
+        #expect(result.stderr == "err [REDACTED]\n")
+        #expect(result.result == "value [REDACTED]")
+        #expect(result.errorMessage == "bad [REDACTED]")
+        #expect(result.backtrace == ["script:1:in '[REDACTED]'"])
+
+        #expect(result.unmasked != nil)
+        let revealed = result.revealingSecrets
+        #expect(revealed.stdout == failed.stdout)
+        #expect(revealed.stderr == failed.stderr)
+        #expect(revealed.result == failed.result)
+        #expect(revealed.errorMessage == failed.errorMessage)
+        #expect(revealed.backtrace == failed.backtrace)
+    }
+
+    @Test func keepsNothingUnlessAskedAndMasked() {
+        let notAsked = redacted(failed, keepsUnmasked: false)
+        #expect(notAsked.stdout == "out [REDACTED]\n")
+        #expect(notAsked.unmasked == nil)
+        #expect(notAsked.revealingSecrets.stdout == notAsked.stdout)
+
+        let clean = RunResult(stdout: "hello\n", stderr: "", result: "", errorMessage: nil)
+        #expect(redacted(clean).unmasked == nil)
+    }
+
+    @Test func transcriptStaysMasked() {
+        var succeeded = failed
+        succeeded.errorMessage = nil
+        for result in [redacted(failed), redacted(succeeded)] {
+            let transcript = ConsoleOutputView.transcript(for: result)
+            #expect(transcript.contains("[REDACTED]"))
+            #expect(!transcript.contains(secret))
+        }
+    }
+
+    @Test func printingDoesNotRevealTheSecret() {
+        let result = redacted(failed)
+        var dumped = ""
+        dump(result, to: &dumped)
+        for text in [String(describing: result), String(reflecting: result), dumped] {
+            #expect(text.contains("[REDACTED]"))
+            #expect(!text.contains(secret))
+        }
+    }
 }
 
 extension EmbeddedRubyTests {
@@ -114,6 +189,13 @@ extension EmbeddedRubyTests {
             #expect(console.stdout == "[REDACTED]\n")
             #expect(console.stderr == "[REDACTED]\n")
             #expect(console.result == "[REDACTED]")
+            #expect(console.unmasked == nil)
+            let kept = await runtime.runCancellable("puts \(read)", keepsUnmasked: true)
+            #expect(kept.stdout == "[REDACTED]\n")
+            #expect(kept.unmasked?.stdout == "test-token\n")
+            let shortcut = await runtime.runCancellable(
+                "puts \(read); warn \(read)", preserveShortcutOutput: true)
+            #expect(shortcut.unmasked == nil)
             let failure = await runtime.run("raise \(read)")
             #expect(failure.errorMessage?.contains("[REDACTED]") == true)
             #expect(try await runToOutput("puts \(read)") == "test-token\n")

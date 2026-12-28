@@ -76,17 +76,27 @@ nonisolated final class SecretRedactor: Sendable {
         values.withLock { _ = $0.insert(value) }
     }
 
-    func redact(_ result: inout RunResult, preserveShortcutOutput: Bool) {
+    /// Masks the recorded values in `result`. With `keepsUnmasked`, the original text stays available in ``RunResult/unmasked`` if masking changed anything.
+    func redact(
+        _ result: inout RunResult, preserveShortcutOutput: Bool, keepsUnmasked: Bool = false
+    ) {
         let secrets = values.withLock { $0.sorted { $0.utf8.count > $1.utf8.count } }
         guard !secrets.isEmpty else { return }
         func masked(_ text: String) -> String {
             secrets.reduce(text) { $0.replacingOccurrences(of: $1, with: "[REDACTED]") }
         }
+        let original = result
         // Successful STDOUT is the data passed to the next Shortcut action.
         if !preserveShortcutOutput { result.stdout = masked(result.stdout) }
         result.stderr = masked(result.stderr)
         result.result = masked(result.result)
         result.errorMessage = result.errorMessage.map(masked)
         result.backtrace = result.backtrace.map(masked)
+
+        let changed =
+            result.stdout != original.stdout || result.stderr != original.stderr
+            || result.result != original.result || result.errorMessage != original.errorMessage
+            || result.backtrace != original.backtrace
+        if keepsUnmasked, changed { result.unmasked = UnmaskedOutput(original) }
     }
 }

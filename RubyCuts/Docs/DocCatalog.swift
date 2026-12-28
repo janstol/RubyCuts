@@ -336,11 +336,24 @@ nonisolated enum DocCatalog {
                     token = Device::Secrets["GITHUB_TOKEN"]
                     puts token ? "Token available" : "Add GITHUB_TOKEN in Settings"
                     """#,
-                verification: .compilesOnly)
+                verification: .compilesOnly),
+            DocExample(
+                title: "Debugging a secret",
+                code: #"""
+                    token = Device::Secrets["GITHUB_TOKEN"]
+                    abort "Add GITHUB_TOKEN in Settings" unless token
+
+                    puts "Length: #{token.length}"
+                    puts "First and last: #{token[0]} #{token[-1]}"
+                    puts "No stray whitespace: #{token == token.strip}"
+                    """#,
+                verification: .compilesOnly),
         ],
         notes: [
             "Only run scripts, gems and Shortcuts you trust. Both saved scripts and inline Ruby can read and replace any secret by name. Widgets can only read secrets.",
             "The console and Copy All mask matching secret values read or written during the run. Partial or transformed values can still appear. Shortcuts receive the original STDOUT.",
+            "[REDACTED] in the console means the secret was found and masked. To see the value, use the Show Secrets button (the eye) in the console. It applies to that run only, and Copy All stays masked.",
+            "Very short values, such as 1 or test, also mask matching text elsewhere in the console.",
             "Use Device::Secrets on the main Ruby thread. Background Ruby threads cannot access it.",
             "Delete secrets in Settings. Assigning nil or passing a non-string name or value raises TypeError.",
             "Keychain errors raise RubyCuts::NativeError. After restarting your device, unlock it once before running scripts that need secrets.",

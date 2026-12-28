@@ -20,8 +20,19 @@ struct ConsoleOutputView: View {
     /// previews and tests that don't care about dismissal can ignore it.
     var onClear: () -> Void = {}
 
+    @Environment(\.scenePhase) private var scenePhase
+
+    /// The ``UnmaskedOutput/id`` the user chose to show. Another run's output has another id, so it starts masked.
+    @State private var revealedOutput: UUID?
+
+    private var isRevealed: Bool {
+        guard let unmasked = result.unmasked else { return false }
+        return unmasked.id == revealedOutput
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        let shown = isRevealed ? result.revealingSecrets : result
+        return VStack(alignment: .leading, spacing: 8) {
             header
 
             // The vertical scroll view is what makes output taller than the
@@ -33,7 +44,7 @@ struct ConsoleOutputView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
                     // First, because for a widget script the layout is the main output.
-                    if let layoutJSON = result.presentedLayoutJSON {
+                    if let layoutJSON = shown.presentedLayoutJSON {
                         VStack(alignment: .leading, spacing: 4) {
                             Text("Widget")
                                 .font(.caption)
@@ -41,30 +52,30 @@ struct ConsoleOutputView: View {
                             WidgetPreviewView(layoutJSON: layoutJSON, family: widgetFamily)
                         }
                     }
-                    if !result.stdout.isEmpty {
-                        let output = Self.text(result.stdout, truncated: result.stdoutTruncated)
+                    if !shown.stdout.isEmpty {
+                        let output = Self.text(shown.stdout, truncated: shown.stdoutTruncated)
                         section("Output", text: Self.displayed(output))
                     }
-                    if !result.stderr.isEmpty {
-                        let errors = Self.text(result.stderr, truncated: result.stderrTruncated)
+                    if !shown.stderr.isEmpty {
+                        let errors = Self.text(shown.stderr, truncated: shown.stderrTruncated)
                         section("Errors", text: Self.displayed(errors), tint: .red)
                     }
                     // Suppressed on cancellation: "run cancelled" as a red error
                     // reads like a bug rather than the user's own action, and the
                     // badge above already says what happened.
-                    if let errorMessage = result.errorMessage, !result.wasCancelled {
+                    if let errorMessage = shown.errorMessage, !shown.wasCancelled {
                         section("Error", text: errorMessage, tint: .red)
                     }
-                    if !result.backtrace.isEmpty {
+                    if !shown.backtrace.isEmpty {
                         section(
-                            "Backtrace", text: result.backtrace.joined(separator: "\n"),
+                            "Backtrace", text: shown.backtrace.joined(separator: "\n"),
                             tint: .red)
                     }
                     // The last expression's value is only meaningful on a clean run
                     // with a non-empty result: `puts`-only scripts end in `nil`
                     // (""), and a raised script reports via `errorMessage` above.
-                    if !result.hasError && !result.result.isEmpty {
-                        section("Result", text: result.result, tint: .secondary)
+                    if !shown.hasError && !shown.result.isEmpty {
+                        section("Result", text: shown.result, tint: .secondary)
                     }
                 }
                 .padding(.bottom)
@@ -72,12 +83,17 @@ struct ConsoleOutputView: View {
         }
         .padding(.horizontal)
         .padding(.top, 8)
+        // Hidden as soon as the app is inactive, before the system takes the app switcher picture.
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active { revealedOutput = nil }
+        }
     }
 
-    /// The header, in two arms so `ViewThatFits` can fall back to stacking
+    /// The header, in three arms so `ViewThatFits` can fall back to stacking
     /// the title above the badge and buttons at accessibility text sizes,
     /// where ``headerRow``'s single line would otherwise collide and
-    /// truncate. Each arm, and every piece inside it, is its own typed
+    /// truncate, and then to giving the badge its own line on narrow
+    /// screens. Each arm, and every piece inside it, is its own typed
     /// property rather than inlined here, matching this file's neighbor
     /// `ScriptEditorView`'s documented type-checker fragility with branching
     /// view expressions.
@@ -85,6 +101,7 @@ struct ConsoleOutputView: View {
         ViewThatFits(in: .horizontal) {
             headerRow
             headerStacked
+            headerFullyStacked
         }
     }
 
@@ -93,8 +110,7 @@ struct ConsoleOutputView: View {
             titleAndMetadata
             Spacer()
             statusBadge
-            copyButton
-            clearButton
+            buttons
         }
     }
 
@@ -104,10 +120,29 @@ struct ConsoleOutputView: View {
             HStack {
                 statusBadge
                 Spacer()
-                copyButton
-                clearButton
+                buttons
             }
         }
+    }
+
+    private var headerFullyStacked: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            titleAndMetadata
+            statusBadge
+            HStack {
+                Spacer()
+                buttons
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var buttons: some View {
+        if let unmasked = result.unmasked {
+            showSecretsButton(for: unmasked)
+        }
+        copyButton
+        clearButton
     }
 
     private var titleAndMetadata: some View {
@@ -144,6 +179,19 @@ struct ConsoleOutputView: View {
             .background(tint.opacity(0.25), in: Capsule())
     }
 
+    private func showSecretsButton(for unmasked: UnmaskedOutput) -> some View {
+        Button {
+            revealedOutput = isRevealed ? nil : unmasked.id
+        } label: {
+            Image(systemName: isRevealed ? "eye.slash" : "eye")
+                .modifier(MinimumTapTarget())
+        }
+        .buttonStyle(.borderless)
+        .help(isRevealed ? "Hide secrets in the console" : "Show secrets masked in this run")
+        .accessibilityLabel(isRevealed ? "Hide Secrets" : "Show Secrets")
+    }
+
+    /// Always copies the masked output, also while secrets are shown.
     private var copyButton: some View {
         Button {
             ClipboardCapability.setText(Self.transcript(for: result))
@@ -152,7 +200,10 @@ struct ConsoleOutputView: View {
                 .modifier(MinimumTapTarget())
         }
         .buttonStyle(.borderless)
-        .help("Copy the console output")
+        .help(
+            isRevealed
+                ? "Copy the console output with secrets masked" : "Copy the console output"
+        )
         .accessibilityLabel("Copy All")
     }
 
@@ -379,6 +430,15 @@ private struct MinimumTapTarget: ViewModifier {
         )
     )
     .frame(maxWidth: 400, maxHeight: 200)
+}
+
+#Preview("Masked Secret") {
+    var result = RunResult(stdout: "demo-token\n", stderr: "", result: "", errorMessage: nil)
+    let redactor = SecretRedactor()
+    redactor.record("demo-token")
+    redactor.redact(&result, preserveShortcutOutput: false, keepsUnmasked: true)
+    return ConsoleOutputView(result: result)
+        .frame(maxWidth: 400, maxHeight: 200)
 }
 
 #Preview("Failed, Accessibility Text Size") {
