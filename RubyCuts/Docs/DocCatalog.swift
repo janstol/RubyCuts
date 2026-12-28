@@ -210,9 +210,9 @@ nonisolated enum DocCatalog {
         ],
         notes: [
             "A widget script is stopped after 15 seconds. Stopping can't interrupt a network read that's already waiting, so give Net::HTTP short open_timeout and read_timeout values.",
-            "Widgets get little memory. Keep downloads small and avoid parsing very large JSON responses.",
+            "Widgets get little memory. Keep downloads small, avoid parsing very large JSON responses and require only the gems you need: a large gem can use up the memory and stop the widget from updating.",
             "The widget runs the saved version of the script. If the script fails, the widget shows the error; tap it to open the script.",
-            "Installed gems aren't available to widget scripts yet. The bundled sqlite3 is.",
+            "Widget scripts can require installed gems and the bundled sqlite3. Installing or deleting a gem requests a widget refresh. Code a widget already loaded from a deleted gem can keep working until the system restarts the widget.",
             "Device::Clipboard isn't available in widget scripts. Device::Notification works once notifications are allowed in the app.",
         ]
     )
@@ -242,7 +242,7 @@ nonisolated enum DocCatalog {
             "sqlite3 is bundled with the app as a C extension, so require 'sqlite3' works without installing anything."
         #if RUBYCUTS_GEMS
             return bundled + "\n\n"
-                + "Pure-Ruby gems can be installed from Settings, then loaded with require. Gems with a C extension can't be loaded: the App Store's rules block loading native code downloaded at runtime."
+                + "Pure-Ruby gems can be installed from Settings, then loaded with require, in widget scripts too. Gems with a C extension can't be loaded: the App Store's rules block loading native code downloaded at runtime."
         #else
             return bundled
         #endif

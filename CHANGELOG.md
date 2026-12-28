@@ -7,6 +7,7 @@
 - Store secrets in Keychain through Settings → Secrets or `Device::Secrets`. Saved scripts and inline Ruby in Shortcuts can read and replace values by name. Widgets can only read them. Secrets sync across devices when iCloud Keychain is enabled.
 - The console and Copy All mask matching secret values read or written during the run. Use Show Secrets in the console to see the masked values for that run. Copy All stays masked.
 - Settings → Secrets shows a hint for very short values, which also mask matching text elsewhere in the console.
+- Widget scripts can now `require` installed gems. Gems you already have are moved to storage shared with the widget the first time you open the updated app, so there's no need to reinstall them. Widgets get little memory, so large gems may not fit.
 
 ### Changed
 
