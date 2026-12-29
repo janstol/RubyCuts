@@ -68,6 +68,16 @@ run = "xcodebuild {{vars.project}} {{vars.ios}} test -only-testing:RubyCutsTests
 description = "Run the accessibility audit UI tests on the iOS Simulator; the issue list is in the failure message and the result bundle"
 run = "TEST_RUNNER_A11Y_AUDIT=1 xcodebuild {{vars.project}} {{vars.ios}} test -only-testing:RubyCutsUITests/AccessibilityAuditTests"
 
+[tasks."test:keyboard"]
+description = "Run the keyboard editing UI tests on the iOS Simulator; turns off hiding the on-screen keyboard on that simulator, since it counts as having a hardware one"
+run = '''
+set -euo pipefail
+device="${IOS_SIM:-iPhone 17}"
+xcrun simctl bootstatus "$device" -b >/dev/null
+xcrun simctl spawn "$device" defaults write com.apple.keyboard.preferences AutomaticMinimizationEnabled -bool NO
+TEST_RUNNER_KEYBOARD_EDITING=1 xcodebuild {{vars.project}} {{vars.ios}} test -only-testing:RubyCutsUITests/KeyboardEditingTests
+'''
+
 [tasks.lint]
 description = "swift-format lint on Swift files changed since HEAD, including untracked ones"
 run = '''

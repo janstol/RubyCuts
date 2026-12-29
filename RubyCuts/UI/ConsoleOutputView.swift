@@ -16,6 +16,12 @@ struct ConsoleOutputView: View {
     /// The size the widget preview shows. Defaults to a constant for previews and tests that don't show one.
     var widgetFamily: Binding<WidgetUIFamily> = .constant(.medium)
 
+    /// Shows only the header, for when the keyboard needs the space.
+    var isCollapsed = false
+
+    /// Called when the header is tapped while the console is collapsed.
+    var onExpand: () -> Void = {}
+
     /// Called when the Clear button is tapped. Defaults to a no-op so
     /// previews and tests that don't care about dismissal can ignore it.
     var onClear: () -> Void = {}
@@ -33,52 +39,11 @@ struct ConsoleOutputView: View {
     var body: some View {
         let shown = isRevealed ? result.revealingSecrets : result
         return VStack(alignment: .leading, spacing: 8) {
-            header
-
-            // The vertical scroll view is what makes output taller than the
-            // panel reachable at all. Without it the content below is
-            // simply clipped. The per-section horizontal scroll views inside
-            // stay: nested horizontal-inside-vertical scrolling is
-            // supported, and it's what keeps a long line from wrapping
-            // instead of scrolling sideways.
-            ScrollView {
-                VStack(alignment: .leading, spacing: 8) {
-                    // First, because for a widget script the layout is the main output.
-                    if let layoutJSON = shown.presentedLayoutJSON {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("Widget")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                            WidgetPreviewView(layoutJSON: layoutJSON, family: widgetFamily)
-                        }
-                    }
-                    if !shown.stdout.isEmpty {
-                        let output = Self.text(shown.stdout, truncated: shown.stdoutTruncated)
-                        section("Output", text: Self.displayed(output))
-                    }
-                    if !shown.stderr.isEmpty {
-                        let errors = Self.text(shown.stderr, truncated: shown.stderrTruncated)
-                        section("Errors", text: Self.displayed(errors), tint: .red)
-                    }
-                    // Suppressed on cancellation: "run cancelled" as a red error
-                    // reads like a bug rather than the user's own action, and the
-                    // badge above already says what happened.
-                    if let errorMessage = shown.errorMessage, !shown.wasCancelled {
-                        section("Error", text: errorMessage, tint: .red)
-                    }
-                    if !shown.backtrace.isEmpty {
-                        section(
-                            "Backtrace", text: shown.backtrace.joined(separator: "\n"),
-                            tint: .red)
-                    }
-                    // The last expression's value is only meaningful on a clean run
-                    // with a non-empty result: `puts`-only scripts end in `nil`
-                    // (""), and a raised script reports via `errorMessage` above.
-                    if !shown.hasError && !shown.result.isEmpty {
-                        section("Result", text: shown.result, tint: .secondary)
-                    }
-                }
-                .padding(.bottom)
+            if isCollapsed {
+                collapsedHeader
+            } else {
+                header
+                sections(of: shown)
             }
         }
         .padding(.horizontal)
@@ -87,6 +52,64 @@ struct ConsoleOutputView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { revealedOutput = nil }
         }
+    }
+
+    /// The scrolling part below the header.
+    private func sections(of shown: RunResult) -> some View {
+        // The vertical scroll view is what makes output taller than the
+        // panel reachable at all. Without it the content below is
+        // simply clipped. The per-section horizontal scroll views inside
+        // stay: nested horizontal-inside-vertical scrolling is
+        // supported, and it's what keeps a long line from wrapping
+        // instead of scrolling sideways.
+        ScrollView {
+            VStack(alignment: .leading, spacing: 8) {
+                // First, because for a widget script the layout is the main output.
+                if let layoutJSON = shown.presentedLayoutJSON {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Widget")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        WidgetPreviewView(layoutJSON: layoutJSON, family: widgetFamily)
+                    }
+                }
+                if !shown.stdout.isEmpty {
+                    let output = Self.text(shown.stdout, truncated: shown.stdoutTruncated)
+                    section("Output", text: Self.displayed(output))
+                }
+                if !shown.stderr.isEmpty {
+                    let errors = Self.text(shown.stderr, truncated: shown.stderrTruncated)
+                    section("Errors", text: Self.displayed(errors), tint: .red)
+                }
+                // Suppressed on cancellation: "run cancelled" as a red error
+                // reads like a bug rather than the user's own action, and the
+                // badge above already says what happened.
+                if let errorMessage = shown.errorMessage, !shown.wasCancelled {
+                    section("Error", text: errorMessage, tint: .red)
+                }
+                if !shown.backtrace.isEmpty {
+                    section(
+                        "Backtrace", text: shown.backtrace.joined(separator: "\n"),
+                        tint: .red)
+                }
+                // The last expression's value is only meaningful on a clean run
+                // with a non-empty result: `puts`-only scripts end in `nil`
+                // (""), and a raised script reports via `errorMessage` above.
+                if !shown.hasError && !shown.result.isEmpty {
+                    section("Result", text: shown.result, tint: .secondary)
+                }
+            }
+            .padding(.bottom)
+        }
+    }
+
+    /// The header as one button that brings the console back. Copy and Clear keep working, since a control's own tap wins over this gesture.
+    private var collapsedHeader: some View {
+        header
+            .padding(.bottom, 8)
+            .contentShape(Rectangle())
+            .onTapGesture(perform: onExpand)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     /// The header, in three arms so `ViewThatFits` can fall back to stacking
@@ -145,7 +168,20 @@ struct ConsoleOutputView: View {
         clearButton
     }
 
+    @ViewBuilder
     private var titleAndMetadata: some View {
+        if isCollapsed {
+            titleLines
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isButton)
+                .accessibilityHint("Shows the output and hides the keyboard")
+                .accessibilityAction(.default, onExpand)
+        } else {
+            titleLines
+        }
+    }
+
+    private var titleLines: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text("Console")
                 .font(.headline)
@@ -430,6 +466,16 @@ private struct MinimumTapTarget: ViewModifier {
         )
     )
     .frame(maxWidth: 400, maxHeight: 200)
+}
+
+#Preview("Collapsed") {
+    ConsoleOutputView(
+        result: RunResult(
+            stdout: "hello, world", stderr: "", result: "", errorMessage: "boom",
+            duration: 0.03, finishedAt: .now),
+        isCollapsed: true
+    )
+    .frame(maxWidth: 400)
 }
 
 #Preview("Masked Secret") {

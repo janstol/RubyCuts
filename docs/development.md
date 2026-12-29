@@ -24,6 +24,7 @@ mise run test           # unit tests on macOS
 mise run test RubyCutsTests/ScriptStoreTests   # one suite
 mise run test:ios       # unit tests on the iOS Simulator
 mise run test:a11y      # optional accessibility audit on the iOS Simulator
+mise run test:keyboard  # optional keyboard editing UI tests on the iOS Simulator
 mise run lint           # swift-format lint on changed Swift files
 mise run install:device # "RubyCuts Dev" on a connected iPhone, next to the App Store/TestFlight app
 ```

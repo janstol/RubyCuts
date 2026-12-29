@@ -8,13 +8,16 @@
 - The console and Copy All mask matching secret values read or written during the run. Use Show Secrets in the console to see the masked values for that run. Copy All stays masked.
 - Settings → Secrets shows a hint for very short values, which also mask matching text elsewhere in the console.
 - Widget scripts can now `require` installed gems. Gems you already have are moved to storage shared with the widget the first time you open the updated app, so there's no need to reinstall them. Widgets get little memory, so large gems may not fit.
+- On iPhone and iPad, a row above the on-screen keyboard types Ruby's symbols, brackets, `#{}` and `do … end` blocks. Brackets and blocks wrap the selected text. On iPhone, it also has buttons to undo, redo and hide the keyboard.
 
 ### Changed
 
+- On iPhone, the console shrinks to its header while you type, so more of the script stays visible. Tap the header, hide the keyboard or run the script to bring it back.
 - Updated the embedded Ruby to 3.4.13, which fixes vulnerabilities in regular expressions and string case conversion. Also updated OpenSSL to 3.5.10, SQLite to 3.54.1, the `sqlite3` gem to 2.10.2 and the CA certificates.
 
 ### Fixed
 
+- On iPhone and iPad, the script editor no longer turns typed quotes and dashes into curly quotes and long dashes, which Ruby can't read.
 - Fixed a crash on macOS 26 when running the first script after launching RubyCuts.
 - Creating multiple scripts with the same name at once now gives each one a unique filename.
 - If you edit a script in RubyCuts and another editor, saving or autosaving now keeps the external version in place and saves your edits in a separate `(conflict)` script.

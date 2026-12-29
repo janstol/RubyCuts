@@ -77,6 +77,12 @@ struct ScriptEditorView: View {
     /// reads ``sourceText``.
     @State private var source = AttributedString()
 
+    #if os(iOS)
+        @FocusState private var editorFocused: Bool
+        @State private var isKeyboardVisible = false
+        @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    #endif
+
     /// The characters `source` held the last time it was highlighted. Lets
     /// ``rehighlight()`` tell a real edit from its own attribute-only
     /// re-coloring, which also fires `onChange`.
@@ -225,19 +231,31 @@ struct ScriptEditorView: View {
                 }
 
                 if let runResult {
-                    ConsoleResizeHandle(
-                        height: $consoleHeight,
-                        bounds: consoleHeightBounds(in: proxy.size.height)
-                    )
+                    if isConsoleCollapsed {
+                        Divider()
+                            .ignoresSafeArea(.container, edges: .horizontal)
+                    } else {
+                        ConsoleResizeHandle(
+                            height: $consoleHeight,
+                            bounds: consoleHeightBounds(in: proxy.size.height)
+                        )
+                    }
                     ConsoleOutputView(
                         result: runResult, widgetFamily: $widgetFamily,
+                        isCollapsed: isConsoleCollapsed,
+                        onExpand: hideKeyboard,
                         onClear: { self.runResult = nil }
                     )
-                    .frame(height: clampedConsoleHeight(in: proxy.size.height))
+                    .frame(
+                        height: isConsoleCollapsed
+                            ? nil : clampedConsoleHeight(in: proxy.size.height)
+                    )
                     // Opaque, not a material: text over a translucent
                     // material fails the accessibility contrast audit.
                     .background(.background.secondary)
                 }
+
+                keyRow
             }
         }
         #if os(macOS)
@@ -269,7 +287,7 @@ struct ScriptEditorView: View {
     /// load-failed branch there stays a simple `if`/`else`, per this view's
     /// type-checker history.
     private var sourceEditor: some View {
-        TextEditor(text: $source)
+        textEditor
             .font(.system(.body, design: .monospaced))
             .autocorrectionDisabled()
             #if os(iOS)
@@ -287,6 +305,50 @@ struct ScriptEditorView: View {
             .frame(maxHeight: .infinity)
             .background(editorAppearanceFix)
             .accessibilityLabel("Script Source")
+    }
+
+    /// The bare text view. Only iOS tracks the focus and the keyboard, for the key row and the collapsing console.
+    private var textEditor: some View {
+        #if os(iOS)
+            TextEditor(text: $source)
+                .focused($editorFocused)
+                .modifier(OnScreenKeyboardReader(isVisible: $isKeyboardVisible))
+                .modifier(PlainPunctuation())
+        #else
+            TextEditor(text: $source)
+        #endif
+    }
+
+    /// The key row while the on-screen keyboard is typing into the script, rather than into the title. Part of the layout instead of a `.keyboard` toolbar, because that one floats over the console's header.
+    @ViewBuilder
+    private var keyRow: some View {
+        #if os(iOS)
+            if isTypingOnScreen {
+                RubyKeyRow(onHideKeyboard: hideKeyboard)
+            }
+        #endif
+    }
+
+    #if os(iOS)
+        private var isTypingOnScreen: Bool {
+            editorFocused && isKeyboardVisible
+        }
+    #endif
+
+    /// Whether the console shows only its header, to leave room for the code: while the on-screen keyboard is up on a narrow screen. Never changes ``consoleHeight``, so the console comes back at its old size.
+    private var isConsoleCollapsed: Bool {
+        #if os(iOS)
+            isTypingOnScreen && horizontalSizeClass == .compact
+        #else
+            false
+        #endif
+    }
+
+    /// Takes the focus from the editor, which also brings a collapsed console back.
+    private func hideKeyboard() {
+        #if os(iOS)
+            editorFocused = false
+        #endif
     }
 
     /// Reads the script's source into the editor. Read on demand: source
@@ -635,6 +697,8 @@ struct ScriptEditorView: View {
     /// running until that call returns.
     private func run() {
         let runSource = sourceText
+        // On a narrow screen the output would otherwise stay collapsed. A wide one shows it next to the keyboard, so the editor keeps the focus.
+        if isConsoleCollapsed { hideKeyboard() }
         isRunning = true
         // The previous output stays visible until this run ends, but its secrets must not.
         runResult?.unmasked = nil

@@ -76,6 +76,12 @@
             run(waitingFor: "GREETING from Environment:")
             audit("editor and console", condition: condition)
 
+            app.textViews["Script Source"].tap()
+            // Only there with the on-screen keyboard, which the simulator may hide (see `mise run test:keyboard`).
+            if app.buttons["Pipe"].waitForExistence(timeout: 5) {
+                audit("editor and keyboard", condition: condition)
+            }
+
             // The pushed editor hides the tab bar on iPhone; start over.
             relaunch()
             tapTab("Documentation")
